@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1c1f28" />
+  <meta name="color-scheme" content="dark" />
+  <title>Custom Soundboard by Yojan Studio</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1c1f28;
+      --accent: #7ec8e3;
+      --accent-soft: rgba(126, 200, 227, 0.16);
+      --accent-border: rgba(126, 200, 227, 0.36);
+      --text: #f3f5f8;
+      --muted: rgba(226, 232, 240, 0.68);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text);
+      overflow-x: hidden;
+    }
+    [hidden] { display: none !important; }
+    #bgCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    .scrim { position: fixed; inset: 0; background: rgba(16, 19, 27, 0.72); z-index: 1; pointer-events: none; }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: calc(48px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px)) 16px;
+    }
+    .wrap { position: relative; z-index: 2; width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+    .brand-top { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 12px; }
+    .brand-logo { height: 56px; width: 56px; object-fit: contain; display: block; flex-shrink: 0; border-radius: 14px; }
+    .brand-stack { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
+    .brand-name { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+    .brand-sub { font-size: 0.68rem; font-weight: 600; color: var(--accent); margin-top: 2px; letter-spacing: 0.02em; }
+
+    .card {
+      width: 100%;
+      background: rgba(38, 42, 54, 0.50);
+      backdrop-filter: blur(32px) saturate(165%);
+      -webkit-backdrop-filter: blur(32px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 24px 48px rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Visual Feature Cards */
+    .features-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .feature-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .feature-icon svg {
+      width: 19px;
+      height: 19px;
+      stroke-width: 2;
+    }
+    .feature-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .feature-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .feature-desc {
+      font-size: 0.74rem;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+
+    .divider { height: 1px; background: rgba(255, 255, 255, 0.1); }
+
+    .cta-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn {
+      width: 100%;
+      border-radius: 14px;
+      padding: 14px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, rgba(126, 200, 227, 0.28), rgba(126, 200, 227, 0.16));
+      border: 1px solid var(--accent-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 20px rgba(0, 0, 0, 0.25);
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      -webkit-appearance: none;
+      appearance: none;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: var(--accent);
+    }
+    .btn:active { transform: scale(0.98); background: rgba(126, 200, 227, 0.32); }
+    .note { font-size: 0.74rem; color: var(--muted); text-align: center; min-height: 1.1em; }
+    .note:empty { display: none; }
+
+    .foot { font-size: 0.7rem; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="scrim"></div>
+
+  <main class="wrap">
+    <div class="brand-top">
+      <img class="brand-logo" src="icon-512.png" alt="Yojan Studio logo" />
+      <div class="brand-stack">
+        <div class="brand-name">Custom Soundboard</div>
+        <div class="brand-sub">by Yojan Studio</div>
+      </div>
+    </div>
+
+    <section class="card">
+      <ul class="features-list">
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <path d="M14 14h3v3h-3z"></path>
+              <path d="M20 14v3h-3"></path>
+              <path d="M14 20h7"></path>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">Instant QR Upload</div>
+            <div class="feature-desc">Scan a QR code to send music straight to your soundboard.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="2" y1="14" x2="6" y2="14"></line>
+              <line x1="10" y1="8" x2="14" y2="8"></line>
+              <line x1="18" y1="16" x2="22" y2="16"></line>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">4 Pro Mixers</div>
+            <div class="feature-desc">Four independent decks with ducking, cue, and live controls.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 15c3-8 6-8 10 0s7 8 10 0"></path>
+              <path d="M2 9c4 0 6 6 10 6s6-6 10-6" opacity="0.45"></path>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">Auto Fade In &amp; Out</div>
+            <div class="feature-desc">Smooth, automatic audio transitions without abrupt cuts.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="6" cy="6" r="3"></circle>
+              <circle cx="6" cy="18" r="3"></circle>
+              <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+              <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+              <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">Built-in Audio Editor</div>
+            <div class="feature-desc">Trim, rename, and move tracks right inside the app.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">Organized Folders</div>
+            <div class="feature-desc">Group your sound library cleanly for fast live sets.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">Quick Favorites</div>
+            <div class="feature-desc">Pin your go-to tracks so important audio is always within reach.</div>
+          </div>
+        </li>
+      </ul>
+
+      <div class="divider"></div>
+
+      <div class="cta-group">
+        <button id="dlBtn" class="btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Download App
+        </button>
+        <p id="dlNote" class="note"></p>
+      </div>
+    </section>
+
+    <p class="foot">© Yojan Studio</p>
+  </main>
+
+  <script>
+    // Idle background animation only (cool bars and drifting glows). Not synced to any music.
+    const bgCanvas = document.getElementById('bgCanvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    const BAR_COUNT = 20;
+    const smoothBars = new Float32Array(BAR_COUNT);
+    const particles = [];
+    let smoothBass = 0;
+
+    function syncBgSize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(window.innerWidth * dpr));
+      const h = Math.max(1, Math.round(window.innerHeight * dpr));
+      if (bgCanvas.width !== w || bgCanvas.height !== h) { bgCanvas.width = w; bgCanvas.height = h; }
+      return dpr;
+    }
+    function spawnParticle(w, h, dpr, baseHue) {
+      if (particles.length >= 36) return;
+      particles.push({
+        x: Math.random() * w,
+        y: (0.1 + Math.random() * 0.9) * h,
+        vx: (Math.random() - 0.5) * 0.75 * dpr,
+        vy: -(0.4 + Math.random() * 0.9) * dpr,
+        r: (5.0 + Math.random() * 6.5) * dpr,
+        hue: 185 + ((baseHue + Math.random() * 110) % 110),
+        alpha: 0.45 + Math.random() * 0.25,
+        life: 0,
+        maxLife: 55 + Math.random() * 65,
+        twinkle: Math.random() * Math.PI * 2
+      });
+    }
+    function drawBg(now) {
+      const dpr = syncBgSize();
+      const w = bgCanvas.width, h = bgCanvas.height;
+      bgCtx.clearRect(0, 0, w, h);
+      const baseHue = 210 + Math.sin(now * 0.0008) * 35;
+      smoothBass += ((0.06 + 0.03 * Math.sin(now * 0.002)) - smoothBass) * 0.25;
+
+      const amb = bgCtx.createRadialGradient(
+        w * (0.3 + 0.4 * Math.sin(now * 0.0011)), h * (0.55 + 0.25 * Math.cos(now * 0.0014)), 12 * dpr,
+        w * 0.5, h * 0.5, Math.max(w, h) * 0.85
+      );
+      amb.addColorStop(0, 'hsla(' + baseHue + ', 62%, 56%, ' + (0.18 + smoothBass * 0.22).toFixed(3) + ')');
+      amb.addColorStop(0.55, 'hsla(' + ((baseHue + 45) % 360) + ', 58%, 52%, ' + (0.10 + smoothBass * 0.12).toFixed(3) + ')');
+      amb.addColorStop(1, 'rgba(28, 31, 40, 0)');
+      bgCtx.fillStyle = amb;
+      bgCtx.fillRect(0, 0, w, h);
+
+      const gap = Math.max(4 * dpr, w * 0.015);
+      const barW = Math.max(4 * dpr, (w - gap * (BAR_COUNT + 1)) / BAR_COUNT);
+      const maxH = h * 0.65;
+      for (let i = 0; i < BAR_COUNT; i++) {
+        smoothBars[i] += ((0.05 + 0.035 * Math.sin(now * 0.0024 + i * 0.55)) - smoothBars[i]) * 0.26;
+        const barH = Math.max(4 * dpr, smoothBars[i] * maxH);
+        const x = gap + i * (barW + gap), y = h - barH;
+        const rad = Math.min(barW * 0.4, 5 * dpr);
+        const hue = 185 + ((baseHue + i * 6) % 110);
+        const g = bgCtx.createLinearGradient(0, h, 0, y);
+        g.addColorStop(0, 'hsla(' + hue + ', 64%, 56%, 0.18)');
+        g.addColorStop(0.65, 'hsla(' + ((hue + 14) % 360) + ', 68%, 62%, 0.42)');
+        g.addColorStop(1, 'hsla(' + ((hue + 28) % 360) + ', 72%, 70%, 0.65)');
+        bgCtx.fillStyle = g;
+        bgCtx.beginPath();
+        bgCtx.moveTo(x, h); bgCtx.lineTo(x, y + rad);
+        bgCtx.quadraticCurveTo(x, y, x + rad, y);
+        bgCtx.lineTo(x + barW - rad, y);
+        bgCtx.quadraticCurveTo(x + barW, y, x + barW, y + rad);
+        bgCtx.lineTo(x + barW, h); bgCtx.closePath(); bgCtx.fill();
+      }
+
+      if (Math.random() < 0.12) spawnParticle(w, h, dpr, baseHue);
+      for (let idx = particles.length - 1; idx >= 0; idx--) {
+        const p = particles[idx];
+        p.life++;
+        if (p.life >= p.maxLife || p.y < -40 * dpr) { particles.splice(idx, 1); continue; }
+        p.x += p.vx + Math.sin(now * 0.004 + p.twinkle) * 0.3 * dpr;
+        p.y += p.vy;
+        const lr = p.life / p.maxLife;
+        const fade = lr < 0.2 ? lr / 0.2 : 1 - (lr - 0.2) / 0.8;
+        const pulse = 0.75 + 0.25 * Math.sin(now * 0.012 + p.twinkle);
+        const alpha = Math.min(0.85, Math.max(0, p.alpha * fade * pulse));
+        const rad = p.r;
+        const orb = bgCtx.createRadialGradient(p.x, p.y, rad * 0.1, p.x, p.y, rad * 2.2);
+        orb.addColorStop(0, 'hsla(' + p.hue + ', 75%, 74%, ' + (alpha * 0.72).toFixed(3) + ')');
+        orb.addColorStop(0.45, 'hsla(' + p.hue + ', 68%, 62%, ' + (alpha * 0.34).toFixed(3) + ')');
+        orb.addColorStop(1, 'hsla(' + p.hue + ', 65%, 58%, 0)');
+        bgCtx.fillStyle = orb;
+        bgCtx.beginPath(); bgCtx.arc(p.x, p.y, rad * 2.2, 0, Math.PI * 2); bgCtx.fill();
+      }
+      requestAnimationFrame(drawBg);
+    }
+    requestAnimationFrame(drawBg);
+
+    // Download / install
+    const dlBtn = document.getElementById('dlBtn');
+    const dlNote = document.getElementById('dlNote');
+    const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    let deferredPrompt = null;
+    if (isStandalone) location.replace('app.html');
+
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      dlBtn.hidden = true;
+      dlNote.textContent = 'Installed. Open it from your home screen.';
+    });
+    dlBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        return;
+      }
+      dlNote.textContent = isIOS
+        ? 'On iPhone: tap Share, then Add to Home Screen.'
+        : 'Use the browser menu (⋮) and choose Install app.';
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>

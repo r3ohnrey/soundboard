@@ -5,7 +5,7 @@
 // Acts as the backend (library, files, uploads, export data) and the offline cache.
 // Audio lives in IndexedDB inside the app. Bump CACHE_VERSION on every release.
 // =========================================================================
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const SHELL_CACHE = 'yojan-shell-' + CACHE_VERSION;
 const SHELL_FILES = ['./', './index.html', './app.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const DB_NAME = 'yojan-soundboard';

@@ -1415,7 +1415,7 @@
           </div>
 
           <div id="qrDrawer" class="qr-drawer">
-            <div class="qr-drawer-top" style="margin-top: 7px; margin-bottom: 4px;">
+            <div class="qr-drawer-top">
               <span class="qr-brand">CUSTOM SOUNDBOARD BY YOJAN STUDIO</span>
               <div class="qr-top-btns">
                 <button id="qrSettingsBtn" type="button" class="qr-mini-btn" aria-label="QR Settings" title="Settings">
@@ -1479,7 +1479,10 @@
     let allFolders = INITIAL_DATA.folders || [];
     let fileMeta = (INITIAL_DATA.meta && typeof INITIAL_DATA.meta === 'object') ? INITIAL_DATA.meta : {};
     let activeFolder = '__ALL__';
-    let knownFileSrcs = new Set(allFiles.map((f) => f.src));
+    // Seed the known-file set from localStorage too: on a fresh page load the
+    // server data can start empty, and without this every existing file would
+    // be treated as "new" again, re-lighting all folder dots on every restart.
+    let knownFileSrcs = new Set([...allFiles.map((f) => f.src), ...(() => { try { return JSON.parse(localStorage.getItem('sb_known_srcs') || '[]'); } catch (e) { return []; } })()]);
     let newlyAddedSrcs = new Set();
     let pendingDotSrcs = new Set(); // new files whose folder dot is still showing
     let mode = 'default';
@@ -3861,6 +3864,7 @@
         librarySignature = sig;
         pruneFavorites(incomingFiles);
         knownFileSrcs = new Set(incomingFiles.map((f) => f.src));
+        try { localStorage.setItem('sb_known_srcs', JSON.stringify(Array.from(knownFileSrcs))); } catch (e) {}
         folderExists = data.exists;
         allFiles = incomingFiles;
         allFolders = data.folders || [];
@@ -4117,7 +4121,7 @@
           try { await fetch('?action=folder_delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder }) }); } catch (e) {}
         }
       } catch (e) {}
-      try { localStorage.removeItem('sb_fav_songs'); localStorage.removeItem('sb_tour_done'); } catch (e) {}
+      try { localStorage.removeItem('sb_fav_songs'); localStorage.removeItem('sb_tour_done'); localStorage.removeItem('sb_known_srcs'); } catch (e) {}
       // Recreate the landing folder before reloading, and wait for the backend to confirm
       try { await fetch('?action=folder_new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: 'new' }) }); } catch (e) {}
       // Clean up the live UI immediately, in case the reload is slow or blocked:
@@ -4672,4 +4676,4 @@
     window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
   </script>
 </body>
-</html>
+  </html>

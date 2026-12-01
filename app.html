@@ -4306,6 +4306,85 @@
       .vid-s2-guide-wrap { display: none !important; }
     }
     .app.layout-phone .vid-s2-guide-wrap { display: none !important; }
+
+    /* ================= ROUND 22: GLOBAL DESKTOP FONT SIZE CONTROL & ZERO-GHOST FADE ================= */
+    :root { --fs: 1; }
+    .set-scale-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .set-scale-cell .set-val.resettable {
+      cursor: pointer;
+    }
+    .set-scale-cell .set-val.resettable:hover {
+      color: var(--accent);
+    }
+    @media (min-width: 741px) {
+      .app:not(.layout-phone) {
+        --fs-active: var(--fs, 1);
+      }
+      .app:not(.layout-phone) .deck-tag { font-size: calc(0.43rem * var(--fs-active)); }
+      .app:not(.layout-phone) .deck-title { font-size: calc(0.5rem * var(--fs-active)); line-height: 1.22; }
+      .app:not(.layout-phone) .v-lbl { font-size: calc(0.38rem * var(--fs-active)); }
+      .app:not(.layout-phone) .time-txt { font-size: calc(0.42rem * var(--fs-active)); }
+      .app:not(.layout-phone) .action-btn { font-size: calc(0.46rem * var(--fs-active)); }
+      .app:not(.layout-phone) .play-btn { font-size: calc(0.6rem * var(--fs-active)); }
+      .app:not(.layout-phone) .tool-btn { font-size: calc(0.42rem * var(--fs-active)); }
+      .app:not(.layout-phone) .tool-btn.fade-btn { font-size: calc(0.58rem * var(--fs-active)); }
+      .app:not(.layout-phone) .vid-title-inline { font-size: calc(0.52rem * var(--fs-active)); line-height: 1.22; }
+      .app:not(.layout-phone) .vid-vol-pct { font-size: calc(0.42rem * var(--fs-active)); }
+      .app:not(.layout-phone) #videoDeck .s2-send-btn { font-size: calc(0.46rem * var(--fs-active)); line-height: 1.15; }
+      .app:not(.layout-phone) .vid-empty-hint { font-size: calc(0.58rem * var(--fs-active)); }
+      .app:not(.layout-phone) .brand-center.brand-btn { font-size: calc(0.42rem * var(--fs-active)); }
+      .app:not(.layout-phone) .lib-mode-btn,
+      .app:not(.layout-phone) #modeToggleBtn,
+      .app:not(.layout-phone) #pinnedFavsBtn { font-size: calc(0.49rem * var(--fs-active)); }
+      .app:not(.layout-phone) .fav-count-num { font-size: calc(0.48rem * var(--fs-active)); }
+      .app:not(.layout-phone) .folder-tab { font-size: calc(0.47rem * var(--fs-active)); }
+      .app:not(.layout-phone) .folder-tab .f-cnt { font-size: calc(0.43rem * var(--fs-active)); }
+      .app:not(.layout-phone) .breadcrumb { font-size: calc(0.52rem * var(--fs-active)); }
+      .app:not(.layout-phone) .song-name { font-size: calc(0.54rem * var(--td) * var(--fs-active)); line-height: 1.22; }
+      .app:not(.layout-phone) .song-meta { font-size: calc(0.43rem * var(--fs-active)); }
+      .app:not(.layout-phone) .grid-card-badge { font-size: calc(0.4rem * var(--fs-active)); }
+      .app:not(.layout-phone) .s2-status-inline,
+      .app:not(.layout-phone) .s2-tool-pill { font-size: calc(0.43rem * var(--fs-active)); }
+      .app:not(.layout-phone) .s2-onair-badge { font-size: calc(0.4rem * var(--fs-active)); }
+      .app:not(.layout-phone) .s2-slot { font-size: calc(0.5rem * var(--fs-active)); }
+      .app:not(.layout-phone) .live-status-tag,
+      .app:not(.layout-phone) .live-btn { font-size: calc(0.48rem * var(--fs-active)); }
+      .app:not(.layout-phone) .live-clock { font-size: calc(0.5rem * var(--fs-active)); }
+      .app:not(.layout-phone) .live-room-code { font-size: calc(0.72rem * var(--fs-active)); }
+      .app:not(.layout-phone) .live-link-input { font-size: calc(0.44rem * var(--fs-active)); }
+      .app:not(.layout-phone) .dq-head { font-size: calc(0.46rem * var(--fs-active)); }
+      .app:not(.layout-phone) .dq-item,
+      .app:not(.layout-phone) .vq-item { font-size: calc(0.52rem * var(--fs-active)); }
+      .app:not(.layout-phone) .deck-title,
+      .app:not(.layout-phone) .vid-title-inline,
+      .app:not(.layout-phone) .song-name,
+      .app:not(.layout-phone) .dq-txt,
+      .app:not(.layout-phone) .vq-name,
+      .app:not(.layout-phone) .s2-status-inline {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+    @media (min-width: 1100px) {
+      .app:not(.layout-phone) .song-name { font-size: calc(0.64rem * var(--td) * var(--fs-active)); }
+      .app:not(.layout-phone) .song-meta { font-size: calc(0.5rem * var(--fs-active)); }
+    }
+    /* Hard hide video & BG layers on Screen 2 when opacity reaches 0 so GPU compositor never leaks ~5% ghost */
+    #s2Video:not(.show),
+    #s2BgImg:not(.show),
+    #s2SlideCanvas:not(.show) {
+      visibility: hidden;
+      transition: opacity 0.22s ease, visibility 0s linear 0.24s;
+    }
+    #s2Video.show,
+    #s2BgImg.show,
+    #s2SlideCanvas.show {
+      visibility: visible;
+      transition: opacity 0.22s ease, visibility 0s linear 0s;
+    }
   </style>
 </head>
 <body>
@@ -5120,6 +5199,10 @@
                   <span class="set-label">Zoom</span>
                   <div class="stepper"><button type="button" class="step-btn" data-key="zoom" data-step="-5" aria-label="Zoom out">&minus;</button><span id="setZoomVal" class="set-val">100%</span><button type="button" class="step-btn" data-key="zoom" data-step="5" aria-label="Zoom in">+</button></div>
                 </div>
+                <div class="set-scale-cell">
+                  <span class="set-label">Font</span>
+                  <div class="stepper"><button type="button" class="step-btn" data-key="fontScale" data-step="-5" aria-label="Smaller font">&minus;</button><span id="setFontVal" class="set-val resettable" title="Tap to reset font size to 100%">100%</span><button type="button" class="step-btn" data-key="fontScale" data-step="5" aria-label="Larger font">+</button></div>
+                </div>
               </div>
 
               <div class="set-toggle-grid">
@@ -5319,12 +5402,19 @@
         s2XfadeTimer = setTimeout(() => releaseS2LocalXfade(), 260);
       }
 
+      let s2XfadeClearTimer = null;
       function releaseS2LocalXfade() {
         if (!xfadeCanvas) return;
         clearTimeout(s2XfadeTimer);
+        clearTimeout(s2XfadeClearTimer);
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             xfadeCanvas.classList.remove('holding');
+            s2XfadeClearTimer = setTimeout(() => {
+              if (xfadeCanvas && !xfadeCanvas.classList.contains('holding') && xfadeCtx) {
+                xfadeCtx.clearRect(0, 0, xfadeCanvas.width, xfadeCanvas.height);
+              }
+            }, 700);
           });
         });
       }
@@ -7629,7 +7719,7 @@
       p2pProgressEl.innerHTML = [...byGuest.keys()].sort((a, b) => a - b).map((g) =>
         `<div class="p2p-guest">Guest ${g}</div>` + byGuest.get(g).map((t) => {
           const pct = t.total ? Math.min(100, Math.round(((t.chunk + 1) / t.total) * 100)) : (t.done ? 100 : 0);
-          const status = t.done ? (t.interrupted ? 'Lost' : 'Saved') : pct + '%';
+          const status = t.done ? (t.aborted ? 'Canceled' : (t.interrupted ? 'Lost' : 'Saved')) : pct + '%';
           const cls = t.interrupted ? 'p2p-lost' : (t.done ? 'p2p-done' : '');
           return `<div class="p2p-row"><span class="p2p-name${t.done && !t.interrupted ? ' p2p-done' : ''}">${escHtml(t.name)}</span><span class="p2p-bar"><i style="width:${pct}%"></i></span><span class="p2p-pct ${cls}">${status}</span></div>`;
         }).join('')
@@ -7693,11 +7783,27 @@
       hostPeer.on('connection', (conn) => {
         let writeChain = Promise.resolve();
         conn.on('open', () => { conn.guestNum = ++p2pGuestCounter; p2pGuests.add(conn); updateOnlineStatusUI(); showToast('Guest connected online'); });
+        const abortedIds = new Set();
         conn.on('data', (msg) => {
-          if (!msg || msg.type !== 'chunk') return;
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.type === 'abort' && msg.id) {
+            abortedIds.add(msg.id);
+            const t = p2pTransfers.get(msg.id);
+            if (t && !t.done) {
+              t.done = true;
+              t.interrupted = true;
+              t.aborted = true;
+              renderP2pProgress();
+              setTimeout(() => { p2pTransfers.delete(msg.id); renderP2pProgress(); }, 2500);
+            }
+            return;
+          }
+          if (msg.type !== 'chunk' || abortedIds.has(msg.id)) return;
           trackP2pProgress(msg, conn.guestNum);
           writeChain = writeChain.then(async () => {
+            if (abortedIds.has(msg.id)) return;
             const res = await saveIncomingP2PChunk(msg);
+            if (abortedIds.has(msg.id)) return;
             if (conn.open) conn.send({ type: 'ack', id: msg.id, chunk: msg.chunk, ok: !!res.ok, done: !!res.done, error: res.error || '' });
             if (res.ok && res.done) { finishP2pTransfer(msg.id); syncLibrary(); }
           });
@@ -10463,7 +10569,7 @@
     // SETTINGS: tile size, zoom, screen awake, vibration, color (saved on this phone)
     // =========================================================================
     const SB_SETTINGS_KEY = 'sb_settings';
-    const SB_DEFAULTS = { tileDensity: 100, zoom: 100, mixerScale: 100, keepAwake: true, vibrate: true, loopDefault: false, fadeDefault: false, layout: 'auto', accent: '#f5a642' };
+    const SB_DEFAULTS = { tileDensity: 100, zoom: 100, mixerScale: 100, fontScale: 100, keepAwake: true, vibrate: true, loopDefault: false, fadeDefault: false, layout: 'auto', accent: '#f5a642' };
 
     let sbSettings = Object.assign({}, SB_DEFAULTS);
     try { sbSettings = Object.assign({}, SB_DEFAULTS, JSON.parse(localStorage.getItem(SB_SETTINGS_KEY) || '{}')); } catch (e) {}
@@ -10579,6 +10685,7 @@
       const st = document.documentElement.style;
       st.setProperty('--td', String(sbSettings.tileDensity / 100));
       st.setProperty('--zoom', String(sbSettings.zoom / 100));
+      st.setProperty('--fs', String((sbSettings.fontScale || 100) / 100));
       st.setProperty('--accent', sbSettings.accent);
       st.setProperty('--accent-rgb', hexToRgbList(sbSettings.accent));
       THEME_HUE = hexToHue(sbSettings.accent);
@@ -10599,6 +10706,8 @@
       document.getElementById('setTileDensityVal').textContent = sbSettings.tileDensity + '%';
       document.getElementById('setMixerVal').textContent = sbSettings.mixerScale + '%';
       document.getElementById('setZoomVal').textContent = sbSettings.zoom + '%';
+      const setFontValEl = document.getElementById('setFontVal');
+      if (setFontValEl) setFontValEl.textContent = (sbSettings.fontScale || 100) + '%';
       document.getElementById('setKeepAwake').checked = !!sbSettings.keepAwake;
       document.getElementById('setVibrate').checked = !!sbSettings.vibrate;
       document.getElementById('setLoopDefault').checked = !!sbSettings.loopDefault;
@@ -10629,15 +10738,26 @@
     document.getElementById('settingsTabAbout').addEventListener('click', () => showSettingsTab('about'));
     document.getElementById('settingsTabLib').addEventListener('click', () => showSettingsTab('lib'));
 
-    const STEP_LIMITS = { tileDensity: [70, 140], zoom: [80, 130], mixerScale: [70, 140] };
+    const STEP_LIMITS = { tileDensity: [70, 140], zoom: [80, 130], mixerScale: [70, 140], fontScale: [85, 135] };
     document.querySelectorAll('.step-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.key;
         const [lo, hi] = STEP_LIMITS[key];
-        sbSettings[key] = Math.min(hi, Math.max(lo, sbSettings[key] + Number(btn.dataset.step)));
+        const curVal = Number(sbSettings[key]);
+        const base = isFinite(curVal) ? curVal : (SB_DEFAULTS[key] || 100);
+        sbSettings[key] = Math.min(hi, Math.max(lo, base + Number(btn.dataset.step)));
         saveSbSettings(); applySbSettings(); syncSettingsControls();
       });
     });
+    const setFontValReset = document.getElementById('setFontVal');
+    if (setFontValReset) {
+      setFontValReset.addEventListener('click', () => {
+        if ((sbSettings.fontScale || 100) === 100) return;
+        sbSettings.fontScale = 100;
+        saveSbSettings(); applySbSettings(); syncSettingsControls();
+        showToast('Font size reset to 100%');
+      });
+    }
 
     // About (creator) drawer from the i button
     function openInfoDrawer() {
@@ -16165,12 +16285,19 @@
       vidXfadeTimer = setTimeout(() => releaseStageXfade(), STAGE_XFADE_SAFETY_MS);
     }
 
+    let vidXfadeClearTimer = null;
     function releaseStageXfade() {
       if (!vidXfadeCanvas) return;
       clearTimeout(vidXfadeTimer);
+      clearTimeout(vidXfadeClearTimer);
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           vidXfadeCanvas.classList.remove('holding');
+          vidXfadeClearTimer = setTimeout(() => {
+            if (vidXfadeCanvas && !vidXfadeCanvas.classList.contains('holding') && vidXfadeCtx) {
+              vidXfadeCtx.clearRect(0, 0, vidXfadeCanvas.width, vidXfadeCanvas.height);
+            }
+          }, 420);
         });
       });
     }
@@ -16596,7 +16723,12 @@
         s2TransCanvas.width = cw;
         s2TransCanvas.height = ch;
       }
-      try { s2TransCtx.drawImage(s2OnAirCanvas, 0, 0, cw, ch); } catch (e) {}
+      try {
+        s2TransCtx.globalAlpha = 1;
+        s2TransCtx.globalCompositeOperation = 'source-over';
+        s2TransCtx.clearRect(0, 0, cw, ch);
+        s2TransCtx.drawImage(s2OnAirCanvas, 0, 0, cw, ch);
+      } catch (e) {}
       // Clock anchor happens inside rAF (using rAF's exact `now` timestamp!) so transitions NEVER skip frame 1!
       s2TransPending = true;
       s2TransHoldStart = 0;
@@ -16642,6 +16774,11 @@
         const cw = s2OnAirCanvas.width;
         const ch = s2OnAirCanvas.height;
 
+        // Hard-reset compositor & wipe canvas cleanly so 8-bit alpha residue can NEVER leave a ghost frame
+        s2OnAirCtx.globalAlpha = 1;
+        s2OnAirCtx.globalCompositeOperation = 'source-over';
+        s2OnAirCtx.clearRect(0, 0, cw, ch);
+
         // 1. Draw incoming target onto s2OnAirCanvas
         if (s2Mode === 'pdf' && isCanvasStageKind(videoDeck.mediaKind) && videoDeck.stageSource) {
           drawStageWithView(s2OnAirCtx, videoDeck.stageSource, videoDeck.stageSourceW, videoDeck.stageSourceH, cw, ch, videoDeck);
@@ -16668,34 +16805,44 @@
           s2OnAirCtx.fillRect(0, 0, cw, ch);
         }
 
-        // 2. Clock-synced 60fps 700ms dissolve (outgoing snapshot over incoming target)
+        // 2. Clock-synced 60fps 700ms dissolve with hard snap to 0 & snapshot wipe (0% ghost bleed)
         if (s2TransPending) {
           if (s2TransHoldStart === 0) s2TransHoldStart = now;
           const targetReady = isCurrentS2TargetReady();
           const waitedMs = now - s2TransHoldStart;
           if (!targetReady && waitedMs < S2_HOLD_MAX_MS) {
+            s2OnAirCtx.globalAlpha = 1;
             s2OnAirCtx.drawImage(s2TransCanvas, 0, 0, cw, ch);
           } else {
             s2TransPending = false;
             s2TransStart = now;
+            s2OnAirCtx.globalAlpha = 1;
             s2OnAirCtx.drawImage(s2TransCanvas, 0, 0, cw, ch);
           }
         } else if (s2TransStart > 0) {
           const elapsed = Math.max(0, now - s2TransStart);
           const p = Math.min(1, elapsed / S2_SMOOTH_MS);
           const eased = 0.5 - 0.5 * Math.cos(Math.PI * p);
-          const alpha = Math.max(0, 1 - eased);
-          if (alpha > 0.004) {
+          const alpha = (p >= 0.985) ? 0 : Math.max(0, 1 - eased);
+          if (alpha > 0.015) {
             s2OnAirCtx.save();
             s2OnAirCtx.globalAlpha = alpha;
             s2OnAirCtx.drawImage(s2TransCanvas, 0, 0, cw, ch);
             s2OnAirCtx.restore();
+          } else {
+            s2TransStart = 0;
+            s2TransPending = false;
+            s2TransHoldStart = 0;
+            s2OnAirCtx.globalAlpha = 1;
+            if (s2TransCtx) s2TransCtx.clearRect(0, 0, s2TransCanvas.width, s2TransCanvas.height);
           }
-          if (p >= 1) s2TransStart = 0;
         }
 
-        // 3. Mirror every blended frame to Mobile ON AIR PiP
+        // 3. Mirror every clean frame to Mobile ON AIR PiP
         if (s2PipCtx && s2PipWrap && !s2PipWrap.classList.contains('collapsed') && s2PipWrap.offsetParent !== null) {
+          s2PipCtx.globalAlpha = 1;
+          s2PipCtx.globalCompositeOperation = 'source-over';
+          s2PipCtx.clearRect(0, 0, s2PipCanvas.width, s2PipCanvas.height);
           s2PipCtx.drawImage(s2OnAirCanvas, 0, 0, s2PipCanvas.width, s2PipCanvas.height);
         }
       }

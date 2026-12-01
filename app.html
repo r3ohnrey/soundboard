@@ -214,7 +214,7 @@
 
     .deck-viz { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     .deck-dim { position: absolute; inset: 0; background: rgba(30, 30, 30, 0.42); }
-    .deck > *:not(.deck-stage-clip) { position: relative; z-index: 3; }
+    .deck > *:not(.deck-stage-clip):not(.deck-queue-pop) { position: relative; z-index: 3; }
 
     .deck.drop-target {
       transform: scale(1.015);
@@ -4012,9 +4012,9 @@
     }
     .deck-queue-pop {
       display: none;
-      position: absolute;
-      inset: 24px 4px 4px 4px;
-      z-index: 25;
+      position: absolute !important;
+      inset: 22px 4px 4px 4px;
+      z-index: 30 !important;
       border-radius: 9px;
       background: rgba(24, 24, 24, 0.96);
       backdrop-filter: blur(10px);
@@ -4257,6 +4257,55 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
+    /* ================= ROUND 21: 16:9 DASHED SCREEN 2 CAPTURE GUIDE & DOC THUMBS ================= */
+    .vid-s2-guide-wrap {
+      position: absolute;
+      inset: 0;
+      container-type: size;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      z-index: 7;
+    }
+    .vid-s2-safe-frame {
+      position: relative;
+      width: min(100cqw, calc(100cqh * 16 / 9));
+      height: min(100cqh, calc(100cqw * 9 / 16));
+      border: 1.5px dashed rgba(var(--accent-rgb), 0.62);
+      border-radius: 4px;
+      box-sizing: border-box;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    }
+    .vid-s2-safe-lbl {
+      position: absolute;
+      left: 5px;
+      bottom: 3px;
+      padding: 0.5px 4.5px;
+      border-radius: 3px;
+      background: rgba(12, 12, 12, 0.68);
+      color: rgba(var(--accent-rgb), 0.85);
+      font-family: var(--mono);
+      font-size: 0.38rem;
+      font-weight: 700;
+      letter-spacing: 0.35px;
+      pointer-events: none;
+    }
+    #videoDeck.is-empty .vid-s2-safe-frame {
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+    #videoDeck.is-empty .vid-s2-safe-lbl {
+      color: rgba(255, 255, 255, 0.4);
+    }
+    #videoDeck.audio-mode .vid-s2-guide-wrap,
+    .vid-screen-wrap:fullscreen .vid-s2-guide-wrap,
+    .vid-screen-wrap:-webkit-full-screen .vid-s2-guide-wrap {
+      display: none !important;
+    }
+    @media (max-width: 740px) {
+      .vid-s2-guide-wrap { display: none !important; }
+    }
+    .app.layout-phone .vid-s2-guide-wrap { display: none !important; }
   </style>
 </head>
 <body>
@@ -4636,6 +4685,7 @@
               <video class="vid-el" data-role="video" playsinline preload="auto"></video>
               <canvas class="vid-pdf-canvas" data-role="pdfCanvas"></canvas>
               <canvas class="vid-xfade-canvas" data-role="xfadeCanvas"></canvas>
+              <div class="vid-s2-guide-wrap" aria-hidden="true"><div class="vid-s2-safe-frame"><span class="vid-s2-safe-lbl">16:9 SCREEN 2</span></div></div>
               <div class="vid-empty-hint">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><polygon points="10 9 16 12 10 15 10 9" fill="currentColor"></polygon></svg>
                 <span>Drag video, audio, image, PDF, PPT/PPTX, or folder</span>
@@ -6654,9 +6704,11 @@
     function isAudioFile(f) { return !!(f && (f.isAudio || AUDIO_EXT_RE.test(String(f.ext || '')))); }
     function isImageFile(f) { return !!(f && (f.isImage || IMAGE_EXT_RE.test(String(f.ext || '')))); }
     function isPdfFile(f) { return !!(f && String(f.ext || '').toLowerCase() === 'pdf'); }
-    const PPT_ALL_RE = /^(pptx|pptm|ppsx|potx|ppt)$/i;
+    const PPT_ALL_RE = /^(pptx|pptm|ppsx|ppsm|potx|potm|ppam|ppt|pps|pot|ppa|odp)$/i;
+    const PPT_LEGACY_RE = /^(ppt|pps|pot|ppa)$/i;
     function isPptxFile(f) { return !!(f && PPT_ALL_RE.test(String(f.ext || ''))); }
-    function isLegacyPptFile(f) { return !!(f && String(f.ext || '').toLowerCase() === 'ppt'); }
+    function isLegacyPptFile(f) { return !!(f && PPT_LEGACY_RE.test(String(f.ext || ''))); }
+    function isOdpFile(f) { return !!(f && String(f.ext || '').toLowerCase() === 'odp'); }
     function isStageMediaFile(f) { return !!(f && (isPlayableMedia(f) || isImageFile(f) || isPdfFile(f) || isPptxFile(f))); }
     function isPlayableMedia(f) { return !!(f && (isAudioFile(f) || sbCompanions.isVideoItem(f))); }
     async function openNonMediaFile(fileItem) {
@@ -7298,6 +7350,7 @@
 
     function commitDeckTimestamp(id, targetSec) {
       const deck = decks[id];
+      deck.pendingRestoreTime = null;
       const dur = deck.audio.duration;
       if (!isFinite(dur) || dur <= 0) return;
       const trimEnd = getEffectiveTrimEnd(deck);
@@ -8000,7 +8053,11 @@
       const curGain = (deck.dsp && deck.dsp.fadeGain) ? deck.dsp.fadeGain.gain.value : deck.audio.volume;
       const startFrom = document.hidden ? 1 : (deck.audio.paused ? 0 : curGain);
       if (deck.dsp && deck.dsp.fadeGain && audioCtx) {
-        try { deck.dsp.fadeGain.gain.setValueAtTime(deck.fadeAuto ? startFrom : 1, audioCtx.currentTime); } catch (e) {}
+        try {
+          const nowT = audioCtx.currentTime;
+          deck.dsp.fadeGain.gain.cancelScheduledValues(nowT);
+          deck.dsp.fadeGain.gain.setValueAtTime(deck.fadeAuto ? startFrom : 0, nowT);
+        } catch (e) {}
         deck.audio.volume = 1;
       } else {
         deck.audio.volume = deck.fadeAuto ? startFrom : 1;
@@ -8011,11 +8068,23 @@
 
       const fadeInDuration = getSafeFadeMs(deck.audio, FADE_IN_MS);
       const p = deck.audio.play();
+      const rampInClean = () => {
+        if (deck.state !== 'playing') return;
+        deck.audio.volume = 1;
+        if (deck.dsp && deck.dsp.fadeGain && audioCtx) {
+          try {
+            const nowT = audioCtx.currentTime;
+            deck.dsp.fadeGain.gain.cancelScheduledValues(nowT);
+            deck.dsp.fadeGain.gain.setValueAtTime(0, nowT);
+            deck.dsp.fadeGain.gain.linearRampToValueAtTime(1, nowT + 0.014);
+          } catch (e) {}
+        }
+      };
       if (!deck.fadeAuto) {
         if (p && typeof p.then === 'function') {
-          p.then(() => { if (deck.state === 'playing') { deck.audio.volume = 1; if (deck.dsp && deck.dsp.fadeGain && audioCtx) deck.dsp.fadeGain.gain.setValueAtTime(1, audioCtx.currentTime); } }).catch(() => { deck.state = 'idle'; updateDeckUI(id); updateListPlayingIndicators(); });
+          p.then(rampInClean).catch(() => { deck.state = 'idle'; updateDeckUI(id); updateListPlayingIndicators(); });
         } else {
-          deck.audio.volume = 1;
+          rampInClean();
         }
       } else if (p && typeof p.then === 'function') {
         p.then(() => { if (deck.state === 'playing') fadeVolume(id, startFrom, 1, fadeInDuration); })
@@ -8029,43 +8098,57 @@
       const deck = decks[id];
       cancelFade(id);
       deck.loopFading = false;
-      if (deck.audio.paused || !deck.songSrc) {
+      const finishPauseSilent = () => {
+        // Keep fadeGain at 0 while paused so Android/Chrome's 30-60ms un-flushed audio buffer NEVER blasts/stutters on stop!
+        deck.audio.pause();
         if (resetAfter && deck.songSrc) deck.audio.currentTime = deck.trimStart || 0;
         deck.audio.volume = 1;
+        if (deck.dsp && deck.dsp.fadeGain && audioCtx) {
+          try {
+            const t = audioCtx.currentTime;
+            deck.dsp.fadeGain.gain.cancelScheduledValues(t);
+            deck.dsp.fadeGain.gain.setValueAtTime(0, t);
+          } catch (e) {}
+        }
         deck.state = 'idle';
         updateDeckUI(id);
         updateListPlayingIndicators();
+        if (typeof saveDeckSessionSoon === 'function') saveDeckSessionSoon();
         if (onDone) onDone();
+      };
+      if (deck.audio.paused || !deck.songSrc) {
+        finishPauseSilent();
         return;
       }
       deck.state = 'fading-out';
       updateDeckUI(id);
       if (!deck.fadeAuto) {
-        deck.audio.pause();
-        if (resetAfter) deck.audio.currentTime = deck.trimStart || 0;
-        deck.audio.volume = 1;
-        if (deck.dsp && deck.dsp.fadeGain && audioCtx) { try { deck.dsp.fadeGain.gain.setValueAtTime(1, audioCtx.currentTime); } catch (e) {} }
-        deck.state = 'idle';
-        updateDeckUI(id);
-        updateListPlayingIndicators();
-        if (onDone) onDone();
+        // Imperceptible 18ms hardware micro-ramp to 0 before pausing eliminates waveform-cut stutter/click!
+        if (deck.dsp && deck.dsp.fadeGain && audioCtx && audioCtx.state === 'running') {
+          const stopToken = ++deck.fadeToken;
+          try {
+            const nowT = audioCtx.currentTime;
+            const curV = Math.max(0, Math.min(1, deck.dsp.fadeGain.gain.value));
+            deck.dsp.fadeGain.gain.cancelScheduledValues(nowT);
+            deck.dsp.fadeGain.gain.setValueAtTime(curV, nowT);
+            deck.dsp.fadeGain.gain.linearRampToValueAtTime(0, nowT + 0.018);
+          } catch (e) {}
+          setTimeout(() => {
+            if (deck.fadeToken !== stopToken) return;
+            finishPauseSilent();
+          }, 24);
+          return;
+        }
+        finishPauseSilent();
         return;
       }
       const foFrom = (deck.dsp && deck.dsp.fadeGain) ? deck.dsp.fadeGain.gain.value : deck.audio.volume;
-      fadeVolume(id, foFrom, 0, getSafeFadeMs(deck.audio, fadeMs), () => {
-        deck.audio.pause();
-        if (resetAfter) deck.audio.currentTime = deck.trimStart || 0;
-        deck.audio.volume = 1;
-        if (deck.dsp && deck.dsp.fadeGain && audioCtx) { try { deck.dsp.fadeGain.gain.setValueAtTime(1, audioCtx.currentTime); } catch (e) {} }
-        deck.state = 'idle';
-        updateDeckUI(id);
-        updateListPlayingIndicators();
-        if (onDone) onDone();
-      });
+      fadeVolume(id, foFrom, 0, getSafeFadeMs(deck.audio, fadeMs), finishPauseSilent);
     }
 
     function setMode(newMode) {
       mode = newMode;
+      try { localStorage.setItem('sb_mode', mode); } catch (e) {}
       interruptedLeftId = null;
       appEl.classList.toggle('mode-default', mode === 'default');
       appEl.classList.toggle('mode-custom', mode === 'custom');
@@ -8162,11 +8245,14 @@
 
       deck.el.classList.remove('is-empty');
       renderDeckTitle(deck.title, deck.folderList ? (deck.folderName || String(fileItem.folder || '').split('/').pop()) : '', fileItem.name);
-      deck.seek.value = 0;
-      deck.cur.textContent = '0:00';
-      deck.dur.textContent = '0:00';
+      if (typeof deck.pendingRestoreTime !== 'number') {
+        deck.seek.value = 0;
+        deck.cur.textContent = '0:00';
+        deck.dur.textContent = '0:00';
+      }
 
       deck.audio.addEventListener('loadedmetadata', () => {
+        if (typeof deck.pendingRestoreTime === 'number') return;
         applyDeckTrim(id, false);
         if (deck.state !== 'playing' && ((deck.trimStart || 0) > 0)) {
           try { deck.audio.currentTime = deck.trimStart; } catch (e) {}
@@ -8197,7 +8283,7 @@
       deck.audio.pause();
       deck.audio.removeAttribute('src');
       try { deck.audio.load(); } catch (e) {}
-      deck.songSrc = null; deck.songName = ''; deck.state = 'idle';
+      deck.songSrc = null; deck.songName = ''; deck.state = 'idle'; deck.pendingRestoreTime = null; deck.pendingRestoreDur = 0;
       deck.loopFading = false; deck.seeking = false; deck.scratching = false;
       deck.baseVol = 1.0; deck.trimStart = 0; deck.trimEnd = 0;
       deck.discAngle = 0; deck.discEl.style.transform = 'rotate(0deg)';
@@ -8259,9 +8345,8 @@
       const resumeId = interruptedLeftId;
       interruptedLeftId = null;
       fadeOutDeck(id, true, FADE_OUT_MS, () => {
-        const anyPlayingNow = DECK_IDS.some((d) => decks[d].state === 'playing') || (typeof videoDeck !== 'undefined' && videoDeck && videoDeck.state === 'playing');
-        if (!anyPlayingNow && resumeId === 'VID' && typeof videoDeck !== 'undefined' && videoDeck && videoDeck.songSrc) startVideoDeckWithFade(false);
-        else if (!anyPlayingNow && resumeId && decks[resumeId] && decks[resumeId].songSrc) startDeckWithFade(resumeId, false);
+        const anyPlayingNow = DECK_IDS.some((d) => decks[d].state === 'playing');
+        if (!anyPlayingNow && resumeId && decks[resumeId] && decks[resumeId].songSrc) startDeckWithFade(resumeId, false);
       });
     }
 
@@ -8281,11 +8366,21 @@
       else deck.playBtn.innerHTML = '&#9654; Play';
 
       if (!deck.seeking && !deck.scratching) {
-        deck.cur.textContent = formatTime(deck.audio.currentTime);
-        if (isFinite(deck.audio.duration)) {
-          deck.seek.max = deck.audio.duration;
-          deck.seek.value = deck.audio.currentTime;
-          deck.dur.textContent = formatTime(getEffectiveTrimEnd(deck) || deck.audio.duration);
+        if (typeof deck.pendingRestoreTime === 'number' && isFinite(deck.pendingRestoreTime)) {
+          const rDur = (isFinite(deck.audio.duration) && deck.audio.duration > 0)
+            ? deck.audio.duration
+            : (deck.pendingRestoreDur || Math.max(100, deck.pendingRestoreTime + 1));
+          deck.cur.textContent = formatTime(deck.pendingRestoreTime);
+          deck.seek.max = rDur;
+          deck.seek.value = Math.min(rDur, deck.pendingRestoreTime);
+          deck.dur.textContent = formatTime(deck.pendingRestoreDur || (isFinite(deck.audio.duration) ? (getEffectiveTrimEnd(deck) || deck.audio.duration) : 0));
+        } else {
+          deck.cur.textContent = formatTime(deck.audio.currentTime);
+          if (isFinite(deck.audio.duration)) {
+            deck.seek.max = deck.audio.duration;
+            deck.seek.value = deck.audio.currentTime;
+            deck.dur.textContent = formatTime(getEffectiveTrimEnd(deck) || deck.audio.duration);
+          }
         }
       }
     }
@@ -8387,7 +8482,7 @@
         if (resumeAfter) deck.audio.play().catch(() => {});
       });
       deck.audio.addEventListener('timeupdate', () => {
-        if (!deck.scratching && !deck.seeking) {
+        if (!deck.scratching && !deck.seeking && typeof deck.pendingRestoreTime !== 'number') {
           deck.cur.textContent = formatTime(deck.audio.currentTime);
           if (isFinite(deck.audio.duration)) {
             deck.seek.max = deck.audio.duration;
@@ -8423,8 +8518,7 @@
           updateDeckUI(id);
           const resumeId = interruptedLeftId;
           interruptedLeftId = null;
-          if (resumeId === 'VID' && typeof videoDeck !== 'undefined' && videoDeck && videoDeck.songSrc) startVideoDeckWithFade(false);
-          else if (resumeId && decks[resumeId] && decks[resumeId].songSrc) startDeckWithFade(resumeId, false);
+          if (resumeId && decks[resumeId] && decks[resumeId].songSrc) startDeckWithFade(resumeId, false);
         } else updateDeckUI(id);
       });
     });
@@ -9803,6 +9897,81 @@
         pending.set(key, job);
         return job;
       }
+      // Serialized Slide-1 thumbnail generator for PDF & all PowerPoint/ODP formats (cached in IndexedDB)
+      let docThumbQueue = Promise.resolve();
+      async function renderDocFirstSlideThumb(fileItem) {
+        try {
+          const res = await fetch(fileItem.src);
+          if (!res.ok) return '';
+          const buf = await res.arrayBuffer();
+          const cw = 192, ch = 108;
+          if (isPdfFile(fileItem)) {
+            if (typeof loadPdfJs !== 'function') return '';
+            const pdfjsLib = await loadPdfJs();
+            const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+            const page = await doc.getPage(1);
+            const vp1 = page.getViewport({ scale: 1 });
+            const scale = Math.min(cw / vp1.width, ch / vp1.height);
+            const vp = page.getViewport({ scale });
+            const c = document.createElement('canvas');
+            c.width = cw; c.height = ch;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#111111';
+            ctx.fillRect(0, 0, cw, ch);
+            const dx = (cw - vp.width) / 2, dy = (ch - vp.height) / 2;
+            ctx.save();
+            ctx.translate(dx, dy);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, vp.width, vp.height);
+            await page.render({ canvasContext: ctx, viewport: vp }).promise;
+            ctx.restore();
+            try { doc.destroy(); } catch (e) {}
+            return c.toDataURL('image/jpeg', 0.72);
+          }
+          if (isPptxFile(fileItem)) {
+            let deckData = null;
+            if (isOdpFile(fileItem) && typeof openOdpOffline === 'function') {
+              deckData = await openOdpOffline(buf, fileItem.name);
+            } else if (typeof openAnyPresentationOffline === 'function') {
+              deckData = await openAnyPresentationOffline(buf, fileItem);
+            } else if (typeof sbPptx !== 'undefined' && sbPptx && sbPptx.openPptx) {
+              deckData = await sbPptx.openPptx(buf);
+            }
+            if (!deckData) return '';
+            const slideC = await deckData.renderSlide(1, cw, ch);
+            const c = document.createElement('canvas');
+            c.width = cw; c.height = ch;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#111111';
+            ctx.fillRect(0, 0, cw, ch);
+            const sc = Math.min(cw / slideC.width, ch / slideC.height);
+            const dw = slideC.width * sc, dh = slideC.height * sc;
+            ctx.drawImage(slideC, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+            return c.toDataURL('image/jpeg', 0.72);
+          }
+        } catch (e) {}
+        return '';
+      }
+      function getDocThumb(fileItem) {
+        const key = 'doc|' + fileItem.src + '|' + (fileItem.mtime || 0);
+        if (mem.has(key)) return Promise.resolve(mem.get(key));
+        if (pending.has(key)) return pending.get(key);
+        const job = (async () => {
+          try {
+            const rec = await idbGet(key);
+            if (rec && rec.dataUrl) { mem.set(key, rec.dataUrl); return rec.dataUrl; }
+            const dataUrl = await new Promise((resolve) => {
+              docThumbQueue = docThumbQueue
+                .then(() => renderDocFirstSlideThumb(fileItem))
+                .then(resolve, () => resolve(''));
+            });
+            if (dataUrl) { mem.set(key, dataUrl); await idbPut({ key, dataUrl }); }
+            return dataUrl;
+          } finally { pending.delete(key); }
+        })();
+        pending.set(key, job);
+        return job;
+      }
       function bindThumbImg(imgEl, fileItem) {
         if (isImageFile(fileItem)) {
           imgEl.onload = () => imgEl.classList.add('loaded');
@@ -9816,9 +9985,18 @@
               imgEl.src = dataUrl;
             }
           });
+          return;
+        }
+        if (isPdfFile(fileItem) || isPptxFile(fileItem)) {
+          getDocThumb(fileItem).then((dataUrl) => {
+            if (dataUrl && imgEl.isConnected) {
+              imgEl.onload = () => imgEl.classList.add('loaded');
+              imgEl.src = dataUrl;
+            }
+          });
         }
       }
-      return { bindThumbImg, getVideoThumb, captureVideoFrame };
+      return { bindThumbImg, getVideoThumb, getDocThumb, captureVideoFrame };
     })();
 
     function createFileTile(fileItem) {
@@ -9892,10 +10070,19 @@
       const isImg = isImageFile(fileItem);
       const isVid = !!fileItem.isVideo;
       const isAud = isAudioFile(fileItem);
+      const isSlideDoc = isPdfFile(fileItem) || isPptxFile(fileItem);
       if (libraryViewMode === 'grid') {
         const topWrap = document.createElement('div');
         topWrap.className = 'grid-card-top' + (isImg ? ' is-img' : (!isVid && !isAud ? ' is-doc' : ''));
         if (isImg || isVid) {
+          const thumbImg = document.createElement('img');
+          thumbImg.className = 'grid-card-img';
+          thumbImg.alt = fileItem.name;
+          thumbImg.loading = 'lazy';
+          sbThumbs.bindThumbImg(thumbImg, fileItem);
+          topWrap.appendChild(thumbImg);
+        } else if (isSlideDoc) {
+          topWrap.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
           const thumbImg = document.createElement('img');
           thumbImg.className = 'grid-card-img';
           thumbImg.alt = fileItem.name;
@@ -9923,6 +10110,18 @@
           const mini = document.createElement('div');
           mini.className = 'list-mini-thumb';
           const thumbImg = document.createElement('img');
+          thumbImg.alt = fileItem.name;
+          thumbImg.loading = 'lazy';
+          sbThumbs.bindThumbImg(thumbImg, fileItem);
+          mini.appendChild(thumbImg);
+          item.appendChild(mini);
+        } else if (isSlideDoc) {
+          const mini = document.createElement('div');
+          mini.className = 'list-mini-thumb doc-icon';
+          mini.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
+          const thumbImg = document.createElement('img');
+          thumbImg.style.position = 'absolute';
+          thumbImg.style.inset = '0';
           thumbImg.alt = fileItem.name;
           thumbImg.loading = 'lazy';
           sbThumbs.bindThumbImg(thumbImg, fileItem);
@@ -11216,6 +11415,7 @@
     // ---- Remember Loaded Decks across reloads ----
     const SB_DECKS_KEY = 'sb_saved_decks_v1';
     let deckSessionRestored = false;
+    let isRestoringSession = false;
     let _deckSaveTimer = null;
 
     function eqParamToPct(param, val) {
@@ -11242,15 +11442,25 @@
     }
 
     function saveDeckSession() {
+      if (isRestoringSession) return;
       try {
         const snap = {};
         DECK_IDS.forEach((id) => {
           const d = decks[id];
           if (d && d.songSrc) {
-            const curT = (d.seeking || d.scratching) ? (d.pendingTime || 0) : (d.audio.currentTime || 0);
+            const curT = (typeof d.pendingRestoreTime === 'number')
+              ? d.pendingRestoreTime
+              : ((d.seeking || d.scratching) ? (d.pendingTime || 0) : (d.audio.currentTime || 0));
+            const durT = (isFinite(d.audio.duration) && d.audio.duration > 0)
+              ? (getEffectiveTrimEnd(d) || d.audio.duration)
+              : (d.pendingRestoreDur || 0);
             snap[id] = {
               src: d.songSrc,
+              name: d.songName || '',
+              folderName: d.folderList ? (d.folderName || '') : '',
+              isVideo: !!d.isVideo,
               time: isFinite(curT) && curT > 0 ? Number(curT.toFixed(2)) : 0,
+              dur: isFinite(durT) && durT > 0 ? Number(durT.toFixed(2)) : 0,
               cue: (typeof d.cueTime === 'number' && isFinite(d.cueTime)) ? Number(d.cueTime.toFixed(2)) : null,
               loop: !!d.loop,
               fadeAuto: !!d.fadeAuto,
@@ -11265,12 +11475,21 @@
           }
         });
         if (typeof videoDeck !== 'undefined' && videoDeck && videoDeck.songSrc) {
-          const vTime = videoDeck.seeking ? (videoDeck.pendingTime || 0) : (videoDeck.video ? (videoDeck.video.currentTime || 0) : 0);
+          const vTime = (typeof videoDeck.pendingRestoreTime === 'number')
+            ? videoDeck.pendingRestoreTime
+            : (videoDeck.seeking ? (videoDeck.pendingTime || 0) : (videoDeck.video ? (videoDeck.video.currentTime || 0) : 0));
+          const vDur = (videoDeck.video && isFinite(videoDeck.video.duration) && videoDeck.video.duration > 0)
+            ? (getVideoEffectiveTrimEnd() || videoDeck.video.duration)
+            : (videoDeck.pendingRestoreDur || 0);
           snap.VID = {
             src: videoDeck.songSrc,
+            name: videoDeck.songName || '',
+            folderName: videoDeck.folderList ? (videoDeck.folderName || '') : '',
             mediaKind: videoDeck.mediaKind || 'video',
             time: isFinite(vTime) && vTime > 0 ? Number(vTime.toFixed(2)) : 0,
+            dur: isFinite(vDur) && vDur > 0 ? Number(vDur.toFixed(2)) : 0,
             pdfPage: videoDeck.pdfPage || 1,
+            pdfTotal: videoDeck.pdfTotal || 0,
             loop: !!videoDeck.loop,
             fadeAuto: !!videoDeck.fadeAuto,
             userVol: Number((videoDeck.userVol ?? 1.0).toFixed(3)),
@@ -11284,15 +11503,79 @@
     }
 
     function saveDeckSessionSoon() {
-      if (_deckSaveTimer) return;
+      if (isRestoringSession || _deckSaveTimer) return;
       _deckSaveTimer = setTimeout(() => {
         _deckSaveTimer = null;
         saveDeckSession();
-      }, 600);
+      }, 450);
+    }
+
+    // Synchronous Frame-1 Pre-Paint: displays exact saved timestamps, slider positions, titles & faders
+    // BEFORE library fetch or audio metadata decoding finishes — ZERO 0:00 flash!
+    function prepaintSavedDeckSession() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(SB_DECKS_KEY) || '{}');
+        DECK_IDS.forEach((id) => {
+          const entry = raw[id];
+          const d = decks[id];
+          if (!entry || !entry.src || !d) return;
+          d.el.classList.remove('is-empty');
+          if (entry.folderPath) d.el.classList.add('folder-mode');
+          else if (entry.isVideo) d.el.classList.add('video-mode');
+          const cleanName = entry.folderName && entry.name.startsWith(entry.folderName + ' / ')
+            ? entry.name.slice(entry.folderName.length + 3) : (entry.name || '');
+          if (cleanName) renderDeckTitle(d.title, entry.folderName || '', cleanName);
+          if (typeof entry.loop === 'boolean') { d.loop = entry.loop; d.loopBtn.classList.toggle('active', d.loop); }
+          if (typeof entry.fadeAuto === 'boolean') { d.fadeAuto = entry.fadeAuto; d.fadeBtn.classList.toggle('active', d.fadeAuto); }
+          if (entry.eq) applySavedDeckFaders(id, entry.eq);
+          if (typeof entry.cue === 'number' && isFinite(entry.cue) && entry.cue >= 0) {
+            d.cueTime = entry.cue;
+            d.cueBtn.classList.add('has-cue');
+          }
+          if (typeof entry.time === 'number' && isFinite(entry.time) && entry.time > 0.05) {
+            const rDur = (typeof entry.dur === 'number' && entry.dur > 0) ? entry.dur : Math.max(100, entry.time + 1);
+            d.pendingRestoreTime = entry.time;
+            d.pendingRestoreDur = (typeof entry.dur === 'number' && entry.dur > 0) ? entry.dur : 0;
+            d.seek.min = 0;
+            d.seek.max = rDur;
+            d.seek.value = Math.min(rDur, entry.time);
+            d.cur.textContent = formatTime(entry.time);
+            if (d.pendingRestoreDur > 0) d.dur.textContent = formatTime(d.pendingRestoreDur);
+          }
+        });
+
+        if (raw.VID && raw.VID.src && typeof videoDeck !== 'undefined' && videoDeck) {
+          const entry = raw.VID;
+          videoDeck.el.classList.remove('is-empty');
+          const cleanName = entry.folderName && entry.name.startsWith(entry.folderName + ' / ')
+            ? entry.name.slice(entry.folderName.length + 3) : (entry.name || '');
+          if (cleanName) renderDeckTitle(videoDeck.title, entry.folderName || '', cleanName);
+          if (typeof entry.loop === 'boolean') { videoDeck.loop = entry.loop; if (videoDeck.loopBtn) videoDeck.loopBtn.classList.toggle('active', videoDeck.loop); }
+          if (typeof entry.fadeAuto === 'boolean') { videoDeck.fadeAuto = entry.fadeAuto; if (videoDeck.fadeBtn) videoDeck.fadeBtn.classList.toggle('active', videoDeck.fadeAuto); }
+          if (typeof entry.userVol === 'number' && isFinite(entry.userVol)) videoDeck.userVol = entry.userVol;
+          if (typeof entry.muted === 'boolean') videoDeck.muted = entry.muted;
+          if (typeof syncVideoVolume === 'function') syncVideoVolume(true);
+          if (entry.mediaKind === 'pdf' || entry.mediaKind === 'pptx') {
+            const p = entry.pdfPage || 1, tot = Math.max(p, entry.pdfTotal || p);
+            videoDeck.cur.textContent = String(p);
+            videoDeck.dur.textContent = String(tot);
+            videoDeck.seek.min = 1; videoDeck.seek.max = tot; videoDeck.seek.step = 1; videoDeck.seek.value = p;
+          } else if (typeof entry.time === 'number' && isFinite(entry.time) && entry.time > 0.05) {
+            const rDur = (typeof entry.dur === 'number' && entry.dur > 0) ? entry.dur : Math.max(100, entry.time + 1);
+            videoDeck.pendingRestoreTime = entry.time;
+            videoDeck.pendingRestoreDur = (typeof entry.dur === 'number' && entry.dur > 0) ? entry.dur : 0;
+            videoDeck.seek.min = 0;
+            videoDeck.seek.max = rDur;
+            videoDeck.seek.value = Math.min(rDur, entry.time);
+            videoDeck.cur.textContent = formatTime(entry.time);
+            if (videoDeck.pendingRestoreDur > 0) videoDeck.dur.textContent = formatTime(videoDeck.pendingRestoreDur);
+          }
+        }
+      } catch (e) {}
     }
 
     function applySavedTimeToMedia(audioEl, targetTime, onApplied) {
-      if (!(typeof targetTime === 'number' && isFinite(targetTime) && targetTime > 0.1)) return;
+      if (!(typeof targetTime === 'number' && isFinite(targetTime) && targetTime > 0.05)) return;
       const setNow = () => {
         const dur = audioEl.duration;
         const clamped = (isFinite(dur) && dur > 0) ? Math.min(Math.max(0, dur - 0.1), targetTime) : targetTime;
@@ -11309,14 +11592,25 @@
     function restoreDeckSessionOnce() {
       if (deckSessionRestored || !allFiles.length) return;
       deckSessionRestored = true;
+      isRestoringSession = true;
       try {
         const raw = JSON.parse(localStorage.getItem(SB_DECKS_KEY) || '{}');
         DECK_IDS.forEach((id) => {
           const entry = raw[id];
-          if (!entry || !entry.src || decks[id].songSrc) return;
-          const fileItem = allFiles.find((f) => f.src === entry.src);
-          if (!fileItem) return;
           const d = decks[id];
+          if (!entry || !entry.src || d.songSrc) return;
+          const fileItem = allFiles.find((f) => f.src === entry.src);
+          if (!fileItem) {
+            d.pendingRestoreTime = null; d.pendingRestoreDur = 0;
+            d.el.classList.add('is-empty');
+            d.title.textContent = 'No track loaded';
+            d.cur.textContent = '0:00'; d.dur.textContent = '0:00'; d.seek.value = 0;
+            return;
+          }
+          if (typeof entry.time === 'number' && isFinite(entry.time) && entry.time > 0.05) {
+            d.pendingRestoreTime = entry.time;
+            d.pendingRestoreDur = (typeof entry.dur === 'number' && entry.dur > 0) ? entry.dur : 0;
+          }
           if (entry.folderPath) {
             const flist = filesInFolderTree(entry.folderPath).filter((f) => isPlayableMedia(f)).slice().sort((a, b) =>
               a.folder.localeCompare(b.folder, undefined, { numeric: true }) || a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -11342,11 +11636,16 @@
             d.cueTime = entry.cue;
             d.cueBtn.classList.add('has-cue');
           }
-          if (typeof entry.time === 'number' && isFinite(entry.time) && entry.time > 0.1) {
-            d.cur.textContent = formatTime(entry.time);
+          if (typeof entry.time === 'number' && isFinite(entry.time) && entry.time > 0.05) {
             const restoreTime = () => applySavedTimeToMedia(d.audio, entry.time, (clamped, dur) => {
+              d.pendingRestoreTime = null;
+              d.pendingRestoreDur = (isFinite(dur) && dur > 0) ? dur : 0;
               d.cur.textContent = formatTime(clamped);
-              if (isFinite(dur) && dur > 0) { d.seek.max = dur; d.seek.value = clamped; d.dur.textContent = formatTime(getEffectiveTrimEnd(d) || dur); }
+              if (isFinite(dur) && dur > 0) {
+                d.seek.max = dur;
+                d.seek.value = clamped;
+                d.dur.textContent = formatTime(getEffectiveTrimEnd(d) || dur);
+              }
             });
             if (d.companionPromise) d.companionPromise.then(restoreTime);
             else restoreTime();
@@ -11357,7 +11656,17 @@
         if (raw.VID && raw.VID.src && typeof videoDeck !== 'undefined' && videoDeck && !videoDeck.songSrc) {
           const entry = raw.VID;
           const vItem = allFiles.find((f) => f.src === entry.src);
-          if (vItem && typeof loadVideoToDeck === 'function') {
+          if (!vItem) {
+            videoDeck.pendingRestoreTime = null; videoDeck.pendingRestoreDur = 0;
+            videoDeck.el.classList.add('is-empty');
+            videoDeck.title.textContent = 'No video or PDF loaded';
+            videoDeck.cur.textContent = '0:00'; videoDeck.dur.textContent = '0:00'; videoDeck.seek.value = 0;
+          } else if (typeof loadVideoToDeck === 'function') {
+            const isSlide = isPdfFile(vItem) || isPptxFile(vItem);
+            if (!isSlide && typeof entry.time === 'number' && isFinite(entry.time) && entry.time > 0.05) {
+              videoDeck.pendingRestoreTime = entry.time;
+              videoDeck.pendingRestoreDur = (typeof entry.dur === 'number' && entry.dur > 0) ? entry.dur : 0;
+            }
             if (entry.folderPath) {
               const flist = filesInFolderTree(entry.folderPath).filter((f) => isStageMediaFile(f)).slice().sort((a, b) =>
                 a.folder.localeCompare(b.folder, undefined, { numeric: true }) || a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -11385,8 +11694,8 @@
               videoDeck.muted = entry.muted;
             }
             loadVideoToDeck(vItem);
-            if (typeof syncVideoVolume === 'function') syncVideoVolume();
-            if ((isPdfFile(vItem) || isPptxFile(vItem)) && entry.pdfPage > 1) {
+            if (typeof syncVideoVolume === 'function') syncVideoVolume(true);
+            if (isSlide && entry.pdfPage > 1) {
               const wantedPage = entry.pdfPage;
               const waitSlide = setInterval(() => {
                 if (videoDeck.songSrc !== vItem.src) { clearInterval(waitSlide); return; }
@@ -11394,11 +11703,12 @@
                   clearInterval(waitSlide);
                   renderPdfSlide(wantedPage);
                 }
-              }, 250);
+              }, 200);
               setTimeout(() => clearInterval(waitSlide), 12000);
-            } else if (typeof entry.time === 'number' && isFinite(entry.time) && entry.time > 0.1) {
-              videoDeck.cur.textContent = formatTime(entry.time);
+            } else if (!isSlide && typeof entry.time === 'number' && isFinite(entry.time) && entry.time > 0.05) {
               applySavedTimeToMedia(videoDeck.video, entry.time, (clamped, dur) => {
+                videoDeck.pendingRestoreTime = null;
+                videoDeck.pendingRestoreDur = (isFinite(dur) && dur > 0) ? dur : 0;
                 videoDeck.cur.textContent = formatTime(clamped);
                 if (isFinite(dur) && dur > 0) {
                   videoDeck.seek.max = dur;
@@ -11409,7 +11719,10 @@
             }
           }
         }
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        isRestoringSession = false;
+      }
     }
 
     // Flush exact slider timestamps & deck states whenever app backgrounds, closes, or is killed
@@ -11419,7 +11732,7 @@
     setInterval(() => {
       const anyPlaying = DECK_IDS.some((id) => decks[id].state === 'playing') || (typeof videoDeck !== 'undefined' && videoDeck && videoDeck.state === 'playing');
       if (anyPlaying) saveDeckSession();
-    }, 2500);
+    }, 2000);
 
     // ---- Settings -> Library Tab: Storage Meter, Pre-installed Packs (library.json), Backup & Restore ----
     let libManifest = null;
@@ -11824,6 +12137,9 @@
     const ICON_VID_PAUSE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1"></rect><rect x="13.5" y="4" width="4.5" height="16" rx="1"></rect></svg>';
 
     function ensureVideoDsp() {
+      if (audioCtx && audioCtx.state !== 'running') {
+        audioCtx.resume().catch(() => {});
+      }
       if (videoDeck.dsp) return videoDeck.dsp;
       try {
         if (!audioCtx) {
@@ -11831,6 +12147,7 @@
           if (!AudioContextClass) return null;
           audioCtx = new AudioContextClass({ latencyHint: 'playback' });
         }
+        if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
         const src = audioCtx.createMediaElementSource(videoDeck.video);
         const gain = audioCtx.createGain();
         gain.gain.value = 1;
@@ -11918,12 +12235,22 @@
       else if (playing) videoDeck.playBtn.innerHTML = ICON_VID_PAUSE;
       else videoDeck.playBtn.innerHTML = ICON_VID_PLAY;
 
-      if (!videoDeck.seeking) {
-        videoDeck.cur.textContent = formatTime(videoDeck.video.currentTime);
-        if (isFinite(videoDeck.video.duration)) {
-          videoDeck.seek.max = videoDeck.video.duration;
-          videoDeck.seek.value = videoDeck.video.currentTime;
-          videoDeck.dur.textContent = formatTime(getVideoEffectiveTrimEnd() || videoDeck.video.duration);
+      if (!videoDeck.seeking && !videoDeck.isPdf) {
+        if (typeof videoDeck.pendingRestoreTime === 'number' && isFinite(videoDeck.pendingRestoreTime)) {
+          const rDur = (isFinite(videoDeck.video.duration) && videoDeck.video.duration > 0)
+            ? videoDeck.video.duration
+            : (videoDeck.pendingRestoreDur || Math.max(100, videoDeck.pendingRestoreTime + 1));
+          videoDeck.cur.textContent = formatTime(videoDeck.pendingRestoreTime);
+          videoDeck.seek.max = rDur;
+          videoDeck.seek.value = Math.min(rDur, videoDeck.pendingRestoreTime);
+          videoDeck.dur.textContent = formatTime(videoDeck.pendingRestoreDur || (isFinite(videoDeck.video.duration) ? (getVideoEffectiveTrimEnd() || videoDeck.video.duration) : 0));
+        } else {
+          videoDeck.cur.textContent = formatTime(videoDeck.video.currentTime);
+          if (isFinite(videoDeck.video.duration)) {
+            videoDeck.seek.max = videoDeck.video.duration;
+            videoDeck.seek.value = videoDeck.video.currentTime;
+            videoDeck.dur.textContent = formatTime(getVideoEffectiveTrimEnd() || videoDeck.video.duration);
+          }
         }
       }
       if (typeof syncVideoFsDock === 'function') syncVideoFsDock();
@@ -11952,11 +12279,14 @@
       syncVideoVolume();
       newlyAddedSrcs.delete(fileItem.src);
       renderDeckTitle(videoDeck.title, videoDeck.folderList ? (videoDeck.folderName || String(fileItem.folder || '').split('/').pop()) : '', fileItem.name);
-      videoDeck.seek.value = 0;
-      videoDeck.cur.textContent = '0:00';
-      videoDeck.dur.textContent = '0:00';
+      if (typeof videoDeck.pendingRestoreTime !== 'number') {
+        videoDeck.seek.value = 0;
+        videoDeck.cur.textContent = '0:00';
+        videoDeck.dur.textContent = '0:00';
+      }
 
       videoDeck.video.addEventListener('loadedmetadata', () => {
+        if (typeof videoDeck.pendingRestoreTime === 'number') return;
         if ((videoDeck.trimStart || 0) > 0 && videoDeck.state !== 'playing') {
           try { videoDeck.video.currentTime = videoDeck.trimStart; } catch (e) {}
         }
@@ -12029,9 +12359,10 @@
           try { videoDeck.video.currentTime = ts; } catch (e) {}
         }
       }
-      const startFrom = videoDeck.fadeAuto ? (videoDeck.video.paused ? 0 : videoDeck.fadeGain) : 1;
+      ensureVideoDsp();
+      const startFrom = videoDeck.fadeAuto ? (videoDeck.video.paused ? 0 : videoDeck.fadeGain) : 0;
       videoDeck.fadeGain = startFrom;
-      syncVideoVolume();
+      syncVideoVolume(true);
       videoDeck.state = 'playing';
       updateVideoDeckUI();
       updateListPlayingIndicators();
@@ -12041,11 +12372,30 @@
       const onPlaying = () => {
         if (typeof pushScreen2VideoState === 'function') pushScreen2VideoState(false);
       };
+      const rampVideoInClean = () => {
+        if (videoDeck.state !== 'playing') return;
+        videoDeck.fadeGain = 1;
+        const dsp = ensureVideoDsp();
+        if (dsp && dsp.gain && audioCtx) {
+          const target = videoDeck.muted ? 0 : Math.max(0, (videoDeck.userVol ?? 1) * (videoDeck.baseVol || 1));
+          try {
+            const nowT = audioCtx.currentTime;
+            dsp.gain.gain.cancelScheduledValues(nowT);
+            dsp.gain.gain.setValueAtTime(0, nowT);
+            dsp.gain.gain.linearRampToValueAtTime(target, nowT + 0.015);
+          } catch (e) {}
+          videoDeck.video.muted = !!videoDeck.muted;
+          videoDeck.video.volume = 1;
+        } else {
+          syncVideoVolume(true);
+        }
+        onPlaying();
+      };
       if (!videoDeck.fadeAuto) {
         if (p && typeof p.then === 'function') {
-          p.then(() => { if (videoDeck.state === 'playing') { videoDeck.fadeGain = 1; syncVideoVolume(); onPlaying(); } })
+          p.then(rampVideoInClean)
            .catch(() => { videoDeck.state = 'idle'; updateVideoDeckUI(); updateListPlayingIndicators(); });
-        } else { videoDeck.fadeGain = 1; syncVideoVolume(); onPlaying(); }
+        } else { rampVideoInClean(); }
       } else if (p && typeof p.then === 'function') {
         p.then(() => { if (videoDeck.state === 'playing') { fadeVideoGain(startFrom, 1, fadeInMs); onPlaying(); } })
          .catch(() => { videoDeck.state = 'idle'; updateVideoDeckUI(); updateListPlayingIndicators(); });
@@ -12058,42 +12408,45 @@
     function fadeOutVideoDeck(resetAfter = false, fadeMs = FADE_OUT_MS, onDone = null) {
       cancelVideoFade();
       videoDeck.loopFading = false;
-      if (videoDeck.video.paused || !videoDeck.songSrc) {
+      const finishVidPauseSilent = () => {
+        // Keep gain at 0 while paused so pausing never pops/stutters, and next play ramps cleanly!
+        videoDeck.video.pause();
         if (resetAfter && videoDeck.songSrc) videoDeck.video.currentTime = videoDeck.trimStart || 0;
-        videoDeck.fadeGain = 1;
-        syncVideoVolume();
+        videoDeck.fadeGain = 0;
+        syncVideoVolume(true);
         videoDeck.state = 'idle';
         updateVideoDeckUI();
         updateListPlayingIndicators();
         if (typeof pushScreen2VideoState === 'function') pushScreen2VideoState(false);
+        if (typeof saveDeckSessionSoon === 'function') saveDeckSessionSoon();
         if (onDone) onDone();
+      };
+      if (videoDeck.video.paused || !videoDeck.songSrc) {
+        finishVidPauseSilent();
         return;
       }
       videoDeck.state = 'fading-out';
       updateVideoDeckUI();
       if (!videoDeck.fadeAuto) {
-        videoDeck.video.pause();
-        if (resetAfter) videoDeck.video.currentTime = videoDeck.trimStart || 0;
-        videoDeck.fadeGain = 1;
-        syncVideoVolume();
-        videoDeck.state = 'idle';
-        updateVideoDeckUI();
-        updateListPlayingIndicators();
-        if (typeof pushScreen2VideoState === 'function') pushScreen2VideoState(false);
-        if (onDone) onDone();
+        const dsp = videoDeck.dsp;
+        if (dsp && dsp.gain && audioCtx && audioCtx.state === 'running') {
+          const stopTok = ++videoDeck.fadeToken;
+          try {
+            const nowT = audioCtx.currentTime;
+            dsp.gain.gain.cancelScheduledValues(nowT);
+            dsp.gain.gain.setValueAtTime(Math.max(0, dsp.gain.gain.value), nowT);
+            dsp.gain.gain.linearRampToValueAtTime(0, nowT + 0.018);
+          } catch (e) {}
+          setTimeout(() => {
+            if (videoDeck.fadeToken !== stopTok) return;
+            finishVidPauseSilent();
+          }, 24);
+          return;
+        }
+        finishVidPauseSilent();
         return;
       }
-      fadeVideoGain(videoDeck.fadeGain, 0, getSafeFadeMs(videoDeck.video, fadeMs), () => {
-        videoDeck.video.pause();
-        if (resetAfter) videoDeck.video.currentTime = videoDeck.trimStart || 0;
-        videoDeck.fadeGain = 1;
-        syncVideoVolume();
-        videoDeck.state = 'idle';
-        updateVideoDeckUI();
-        updateListPlayingIndicators();
-        if (typeof pushScreen2VideoState === 'function') pushScreen2VideoState(false);
-        if (onDone) onDone();
-      });
+      fadeVideoGain(videoDeck.fadeGain, 0, getSafeFadeMs(videoDeck.video, fadeMs), finishVidPauseSilent);
     }
 
     function playVideoDeck() {
@@ -12118,6 +12471,7 @@
     });
 
     function commitVideoTimestamp(targetSec) {
+      videoDeck.pendingRestoreTime = null;
       const dur = videoDeck.video.duration;
       if (!isFinite(dur) || dur <= 0) return;
       const trimEnd = getVideoEffectiveTrimEnd();
@@ -12291,17 +12645,20 @@
       videoDeck.loop = !videoDeck.loop;
       videoDeck.loopBtn.classList.toggle('active', videoDeck.loop);
       if (typeof pushScreen2VideoState === 'function') pushScreen2VideoState(false);
+      if (typeof saveDeckSession === 'function') saveDeckSession();
     });
     videoDeck.fadeBtn.addEventListener('click', () => {
       videoDeck.fadeAuto = !videoDeck.fadeAuto;
       videoDeck.fadeBtn.classList.toggle('active', videoDeck.fadeAuto);
+      if (typeof saveDeckSession === 'function') saveDeckSession();
       showToast(videoDeck.fadeAuto ? 'VIDEO: Auto Fade IN/OUT ON' : 'VIDEO: Auto Fade IN/OUT OFF');
     });
     if (videoDeck.muteBtn) {
       videoDeck.muteBtn.addEventListener('click', () => {
         if (!videoDeck.songSrc) { showToast('Drag a video onto the Video Player first'); return; }
         videoDeck.muted = !videoDeck.muted;
-        syncVideoVolume();
+        syncVideoVolume(true);
+        if (typeof saveDeckSession === 'function') saveDeckSession();
         showToast(videoDeck.muted ? 'VIDEO: Muted' : 'VIDEO: Unmuted');
       });
     }
@@ -12325,10 +12682,10 @@
 
 
     // Video Seek bar
-    const finishVideoSeek = () => { if (!videoDeck.seeking) return; videoDeck.seeking = false; commitVideoTimestamp(videoDeck.pendingTime); };
-    videoDeck.seek.addEventListener('pointerdown', () => { if (!videoDeck.songSrc) return; videoDeck.seeking = true; videoDeck.pendingTime = parseFloat(videoDeck.seek.value) || videoDeck.video.currentTime; });
+    const finishVideoSeek = () => { if (!videoDeck.seeking || videoDeck.isPdf) return; videoDeck.seeking = false; commitVideoTimestamp(videoDeck.pendingTime); };
+    videoDeck.seek.addEventListener('pointerdown', () => { if (!videoDeck.songSrc || videoDeck.isPdf) return; videoDeck.seeking = true; videoDeck.pendingTime = parseFloat(videoDeck.seek.value) || videoDeck.video.currentTime; });
     videoDeck.seek.addEventListener('input', () => {
-      if (!videoDeck.songSrc || !isFinite(videoDeck.video.duration)) return;
+      if (!videoDeck.songSrc || videoDeck.isPdf || !isFinite(videoDeck.video.duration)) return;
       videoDeck.seeking = true;
       videoDeck.pendingTime = parseFloat(videoDeck.seek.value);
       videoDeck.cur.textContent = formatTime(videoDeck.pendingTime);
@@ -12340,7 +12697,7 @@
     // Video playback events
     videoDeck.video.addEventListener('loadedmetadata', updateVideoDeckUI);
     videoDeck.video.addEventListener('timeupdate', () => {
-      if (!videoDeck.seeking) {
+      if (!videoDeck.seeking && !videoDeck.isPdf && typeof videoDeck.pendingRestoreTime !== 'number') {
         videoDeck.cur.textContent = formatTime(videoDeck.video.currentTime);
         if (isFinite(videoDeck.video.duration)) {
           videoDeck.seek.max = videoDeck.video.duration;
@@ -12527,6 +12884,7 @@
           try { URL.revokeObjectURL(objUrl); } catch (e) {}
           const rec = { slot: slotIdx, kind: 'video', name: name || ('BG ' + (slotIdx + 1)), dataUrl: thumb || '', videoBlob: blob };
           s2Slots[slotIdx] = rec;
+          if (typeof resetS2BgLoopCache === 'function') resetS2BgLoopCache();
           await s2IdbPut(rec);
           renderS2Slots();
           showToast(`Saved Video BG ${slotIdx + 1}`, true);
@@ -12547,6 +12905,7 @@
           const thumb = await sbThumbs.getVideoThumb(fileItem).catch(() => '');
           const rec = { slot: slotIdx, kind: 'video', name: fileItem.name, src: fileItem.src, dataUrl: thumb || '' };
           s2Slots[slotIdx] = rec;
+          if (typeof resetS2BgLoopCache === 'function') resetS2BgLoopCache();
           await s2IdbPut(rec);
           renderS2Slots();
           showToast(`Saved Video BG ${slotIdx + 1}`, true);
@@ -12759,6 +13118,7 @@
         e.stopPropagation();
         const idx = Number(btn.dataset.s2Clear);
         s2Slots[idx] = null;
+        if (typeof resetS2BgLoopCache === 'function') resetS2BgLoopCache();
         await s2IdbDel(idx);
         if (s2Mode === 'bg' && s2ActiveBgSlot === idx) sendBlackoutToScreen2();
         renderS2Slots();
@@ -12858,13 +13218,22 @@
       return ratio < 0.5 ? ratio * 2.0 : 1.0 + (ratio - 0.5) * 2.0;
     }
 
-    syncVideoVolume = function () {
+    syncVideoVolume = function (immediate = false) {
       const vol = (videoDeck.userVol ?? 1) * (videoDeck.baseVol || 1) * (videoDeck.fadeGain ?? 1);
       const dsp = ensureVideoDsp();
-      if (dsp && dsp.gain) {
+      if (dsp && dsp.gain && audioCtx) {
         videoDeck.video.muted = !!videoDeck.muted;
         videoDeck.video.volume = 1;
-        try { dsp.gain.gain.setTargetAtTime(videoDeck.muted ? 0 : Math.max(0, vol), audioCtx.currentTime, 0.02); } catch (e) {}
+        const target = videoDeck.muted ? 0 : Math.max(0, vol);
+        try {
+          const nowT = audioCtx.currentTime;
+          if (immediate) {
+            dsp.gain.gain.cancelScheduledValues(nowT);
+            dsp.gain.gain.setValueAtTime(target, nowT);
+          } else {
+            dsp.gain.gain.setTargetAtTime(target, nowT, 0.015);
+          }
+        } catch (e) {}
       } else {
         videoDeck.video.muted = !!videoDeck.muted;
         videoDeck.video.volume = clamp01(vol);
@@ -12899,6 +13268,7 @@
       videoDeck.volRange.addEventListener('input', () => {
         videoDeck.userVol = sliderPctToVol(videoDeck.volRange.value);
         syncVideoVolume();
+        if (typeof saveDeckSessionSoon === 'function') saveDeckSessionSoon();
       });
       videoDeck.volRange.addEventListener('dblclick', () => {
         videoDeck.userVol = 1.0;
@@ -12940,6 +13310,7 @@
         if (!vfDrag) return;
         vfDrag = false;
         try { vidVFaderEl.releasePointerCapture(e.pointerId); } catch (err) {}
+        if (typeof saveDeckSessionSoon === 'function') saveDeckSessionSoon();
       };
       vidVFaderEl.addEventListener('pointerup', endVF);
       vidVFaderEl.addEventListener('pointercancel', endVF);
@@ -13313,6 +13684,10 @@
     s2BgLoopVid.playsInline = true;
     let s2BgLoopKey = '';
     let s2BgLoopBlobUrl = '';
+    function resetS2BgLoopCache() {
+      s2BgLoopKey = '';
+      if (s2BgLoopBlobUrl) { try { URL.revokeObjectURL(s2BgLoopBlobUrl); } catch (e) {} s2BgLoopBlobUrl = ''; }
+    }
 
     function drawContain(ctx, media, mw, mh, cw, ch) {
       ctx.fillStyle = '#000000';
@@ -13801,12 +14176,15 @@
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, cw, ch);
       if (!media || !mw || !mh) return null;
-      const baseScale = Math.min(cw / mw, ch / mh);
+      // Match the exact centered 16:9 Screen 2 capture box even when the player viewport is wider than 16:9!
+      const safeW = Math.min(cw, ch * 16 / 9);
+      const safeH = Math.min(ch, cw * 9 / 16);
+      const baseScale = Math.min(safeW / mw, safeH / mh);
       const z = Math.max(1, Math.min(5, Number(view.zoom) || 1));
       const dw = mw * baseScale * z;
       const dh = mh * baseScale * z;
-      const dx = (cw - dw) / 2 + (Number(view.panX) || 0) * cw;
-      const dy = (ch - dh) / 2 + (Number(view.panY) || 0) * ch;
+      const dx = (cw - dw) / 2 + (Number(view.panX) || 0) * safeW;
+      const dy = (ch - dh) / 2 + (Number(view.panY) || 0) * safeH;
       ctx.drawImage(media, dx, dy, dw, dh);
       if (view.laserOn) {
         const lx = dx + (Number(view.laserX) || 0.5) * dw;
@@ -15056,7 +15434,7 @@
         return { numPages: slidePaths.length, renderSlide };
       }
 
-      return { openPptx };
+      return { openPptx, unzipAll };
     })();
 
     function syncAirActionSession() {
@@ -15299,7 +15677,7 @@
         const res = await fetch(fileItem.src);
         if (!res.ok) throw new Error('Fetch failed');
         const buf = await res.arrayBuffer();
-        const pptxData = await sbPptx.openPptx(buf);
+        const pptxData = (typeof openAnyPresentationOffline === 'function') ? await openAnyPresentationOffline(buf, fileItem) : await sbPptx.openPptx(buf);
         if (videoDeck.mediaKind !== 'pptx' || videoDeck.songSrc !== fileItem.src) return;
         videoDeck.pptxData = pptxData;
         videoDeck.pdfTotal = Math.max(1, pptxData.numPages);
@@ -15996,9 +16374,108 @@
       return { numPages: slideModels.length, renderSlide };
     }
 
+    // Offline OpenDocument Presentation (.odp) renderer
+    async function openOdpOffline(arrayBuffer, titleName) {
+      const files = await sbPptx.unzipAll(arrayBuffer);
+      const rawXml = files.get('content.xml');
+      if (!rawXml) throw new Error('Missing content.xml');
+      const doc = new DOMParser().parseFromString(new TextDecoder('utf-8').decode(rawXml), 'application/xml');
+      const pages = Array.from(doc.getElementsByTagNameNS('*', 'page'));
+      const slideModels = pages.map((pg, idx) => {
+        const texts = Array.from(pg.getElementsByTagNameNS('*', 'p')).map((p) => (p.textContent || '').trim()).filter(Boolean);
+        let imgPath = '';
+        const imgEl = pg.getElementsByTagNameNS('*', 'image')[0];
+        if (imgEl) imgPath = (imgEl.getAttribute('xlink:href') || imgEl.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '').toLowerCase();
+        return {
+          title: texts[0] || `Slide ${idx + 1}`,
+          body: texts.slice(1),
+          imgBytes: imgPath ? files.get(imgPath) : null,
+          imgExt: imgPath.split('.').pop() || 'png'
+        };
+      });
+      if (!slideModels.length) {
+        slideModels.push({ title: titleName || 'ODP Presentation', body: ['No slides found in this .odp file.'], imgBytes: null, imgExt: 'png' });
+      }
+      const canvasCache = new Map();
+      async function renderSlide(index1Based, maxW, maxH) {
+        const key = `${index1Based}@${maxW}x${maxH}`;
+        if (canvasCache.has(key)) return canvasCache.get(key);
+        const m = slideModels[Math.max(0, Math.min(slideModels.length - 1, index1Based - 1))];
+        const cw = maxW, ch = Math.min(maxH, Math.round(maxW * 9 / 16));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, cw); canvas.height = Math.max(1, ch);
+        const ctx = canvas.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, cw, ch);
+        g.addColorStop(0, '#1c1f26'); g.addColorStop(1, '#101218');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+        const padX = Math.round(cw * 0.06);
+        let curY = Math.round(ch * 0.1);
+        const maxTextW = cw - padX * 2;
+        const titleSz = Math.max(16, Math.round(ch * 0.066));
+        ctx.font = `700 ${titleSz}px Poppins, Arial, sans-serif`;
+        ctx.fillStyle = '#f5a642';
+        ctx.textBaseline = 'top';
+        const wrap = (text, maxW, font) => {
+          ctx.font = font;
+          const out = [];
+          String(text || '').split('\n').forEach((para) => {
+            let line = '';
+            para.split(/\s+/).forEach((w) => {
+              const test = line ? (line + ' ' + w) : w;
+              if (ctx.measureText(test).width > maxW && line) { out.push(line); line = w; } else line = test;
+            });
+            if (line) out.push(line);
+          });
+          return out;
+        };
+        wrap(m.title, maxTextW, ctx.font).slice(0, 3).forEach((ln) => { ctx.fillText(ln, padX, curY); curY += Math.round(titleSz * 1.24); });
+        curY += Math.round(ch * 0.03);
+        const bodyMaxW = m.imgBytes ? Math.round(maxTextW * 0.54) : maxTextW;
+        const bodySz = Math.max(12, Math.round(ch * 0.04));
+        ctx.fillStyle = '#ececec';
+        const bFont = `400 ${bodySz}px Poppins, Arial, sans-serif`;
+        m.body.forEach((blk) => {
+          wrap(blk, bodyMaxW, bFont).forEach((ln) => {
+            if (curY + bodySz < ch - ch * 0.08) { ctx.fillText(ln, padX, curY); curY += Math.round(bodySz * 1.32); }
+          });
+          curY += Math.round(bodySz * 0.35);
+        });
+        if (m.imgBytes) {
+          const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[m.imgExt] || 'image/png';
+          const url = URL.createObjectURL(new Blob([m.imgBytes], { type: mime }));
+          const im = await new Promise((r) => { const i = new Image(); i.onload = () => { URL.revokeObjectURL(url); r(i); }; i.onerror = () => { URL.revokeObjectURL(url); r(null); }; i.src = url; });
+          if (im && im.naturalWidth > 0) {
+            const ix = m.body.length ? Math.round(padX + maxTextW * 0.57) : padX;
+            const iw = m.body.length ? Math.round(maxTextW * 0.43) : maxTextW;
+            const iy = Math.round(ch * 0.24), ih = Math.round(ch * 0.66);
+            const sc = Math.min(iw / im.naturalWidth, ih / im.naturalHeight);
+            const dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+            ctx.drawImage(im, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
+          }
+        }
+        ctx.font = `600 ${Math.max(10, Math.round(ch * 0.028))}px monospace`;
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillText(`ODP · Slide ${index1Based} / ${slideModels.length}`, padX, ch - Math.round(ch * 0.065));
+        canvasCache.set(key, canvas);
+        return canvas;
+      }
+      return { numPages: slideModels.length, renderSlide };
+    }
+
+    async function openAnyPresentationOffline(buf, fileItem) {
+      if (isOdpFile(fileItem)) {
+        try { return await openOdpOffline(buf, fileItem.name); } catch (e) {}
+      }
+      try { return await sbPptx.openPptx(buf); }
+      catch (e) {
+        try { return await openOdpOffline(buf, fileItem.name); }
+        catch (e2) { return await openLegacyPptOffline(buf, fileItem.name); }
+      }
+    }
+
     const _r17LoadPptxToVideoDeck = loadPptxToVideoDeck;
     loadPptxToVideoDeck = async function (fileItem) {
-      if (!isLegacyPptFile(fileItem)) {
+      if (!isLegacyPptFile(fileItem) && !isOdpFile(fileItem)) {
         await _r17LoadPptxToVideoDeck(fileItem);
         return;
       }
@@ -16025,9 +16502,7 @@
         const res = await fetch(fileItem.src);
         if (!res.ok) throw new Error('Fetch failed');
         const buf = await res.arrayBuffer();
-        let pptxData;
-        try { pptxData = await sbPptx.openPptx(buf); }
-        catch (e) { pptxData = await openLegacyPptOffline(buf, fileItem.name); }
+        const pptxData = await openAnyPresentationOffline(buf, fileItem);
         if (videoDeck.mediaKind !== 'pptx' || videoDeck.songSrc !== fileItem.src) return;
         videoDeck.pptxData = pptxData;
         videoDeck.pdfTotal = Math.max(1, pptxData.numPages);
@@ -16229,8 +16704,10 @@
 
     s2LastSceneSig = getS2SceneSignature();
 
-    // Init
-    setMode('default');
+    // Init: apply defaults to Multiplayer, synchronously pre-paint saved timestamps (zero 0:00 flash!), restore saved mode
+    applyMixerDefaults();
+    prepaintSavedDeckSession();
+    setMode((() => { try { return localStorage.getItem('sb_mode') === 'custom' ? 'custom' : 'default'; } catch (e) { return 'default'; } })());
     renderLibrary();
 
     // =========================================================================

@@ -2,16 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1c1f28" />
   <meta name="color-scheme" content="dark" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Yojan Soundboard" />
   <title>Custom Soundboard by Yojan Studio</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="js/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="js/version.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -22,69 +27,174 @@
       --text: #f3f5f8;
       --muted: rgba(226, 232, 240, 0.68);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
     html, body {
-      min-height: 100vh;
-      min-height: 100dvh;
+      height: 100vh;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
       background-color: var(--bg);
       font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       color: var(--text);
-      overflow-x: hidden;
     }
+
     [hidden] { display: none !important; }
-    #bgCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-    .scrim { position: fixed; inset: 0; background: rgba(16, 19, 27, 0.72); z-index: 1; pointer-events: none; }
+
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .scrim {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 19, 27, 0.72);
+      z-index: 1;
+      pointer-events: none;
+    }
 
     body {
       position: relative;
       display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(12px, env(safe-area-inset-top, 0px))
+        14px
+        max(12px, env(safe-area-inset-bottom, 0px))
+        14px;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 460px;
+      max-height: 100%;
+      display: flex;
       flex-direction: column;
       align-items: center;
-      padding: calc(48px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px)) 16px;
+      justify-content: center;
+      gap: clamp(8px, 1.5vh, 14px);
     }
-    .wrap { position: relative; z-index: 2; width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 
-    .brand-top { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 12px; }
-    .brand-logo { height: 56px; width: 56px; object-fit: contain; display: block; flex-shrink: 0; border-radius: 14px; }
-    .brand-stack { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
-    .brand-name { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
-    .brand-sub { font-size: 0.68rem; font-weight: 600; color: var(--accent); margin-top: 2px; letter-spacing: 0.02em; }
+    /* Brand Header */
+    .brand-top {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      flex-shrink: 0;
+    }
 
+    .brand-logo {
+      height: clamp(42px, 6.2vh, 54px);
+      width: clamp(42px, 6.2vh, 54px);
+      object-fit: contain;
+      display: block;
+      flex-shrink: 0;
+      border-radius: 13px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      line-height: 1.15;
+    }
+
+    .brand-name {
+      font-size: clamp(1rem, 2.4vw, 1.16rem);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+
+    .brand-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .brand-sub {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    .ver-pill {
+      font-size: 0.56rem;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      letter-spacing: 0.02em;
+    }
+
+    /* Main Glass Card */
     .card {
       width: 100%;
-      background: rgba(38, 42, 54, 0.50);
+      background: rgba(38, 42, 54, 0.52);
       backdrop-filter: blur(32px) saturate(165%);
       -webkit-backdrop-filter: blur(32px) saturate(165%);
       border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 24px;
-      padding: 18px;
+      border-radius: 22px;
+      padding: clamp(11px, 1.8vh, 16px);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 24px 48px rgba(0, 0, 0, 0.42);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: clamp(9px, 1.5vh, 13px);
+      min-height: 0;
     }
 
-    /* Visual Feature Cards */
-    .features-list {
+    /* Compact 2x4 Feature Grid (No Scroll) */
+    .features-grid {
       list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(6px, 1vh, 9px);
     }
+
     .feature-item {
       display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 12px;
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.04);
+      align-items: flex-start;
+      gap: 8px;
+      padding: clamp(7px, 1.15vh, 10px) clamp(8px, 1.2vw, 10px);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.045);
       border: 1px solid rgba(255, 255, 255, 0.08);
+      min-width: 0;
       transition: background 0.15s ease, border-color 0.15s ease;
     }
+
+    .feature-item:hover {
+      background: rgba(255, 255, 255, 0.075);
+      border-color: rgba(126, 200, 227, 0.28);
+    }
+
     .feature-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
+      width: clamp(28px, 4vh, 34px);
+      height: clamp(28px, 4vh, 34px);
+      border-radius: 9px;
       background: var(--accent-soft);
       border: 1px solid var(--accent-border);
       color: var(--accent);
@@ -92,42 +202,62 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      margin-top: 1px;
     }
+
     .feature-icon svg {
-      width: 19px;
-      height: 19px;
+      width: clamp(14px, 2vh, 17px);
+      height: clamp(14px, 2vh, 17px);
       stroke-width: 2;
     }
+
     .feature-text {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 1.5px;
+      min-width: 0;
     }
+
     .feature-title {
-      font-size: 0.82rem;
+      font-size: clamp(0.67rem, 1.65vw, 0.76rem);
       font-weight: 600;
       color: var(--text);
-      line-height: 1.25;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+
     .feature-desc {
-      font-size: 0.74rem;
-      line-height: 1.4;
+      font-size: clamp(0.57rem, 1.35vw, 0.65rem);
+      line-height: 1.28;
       color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
 
-    .divider { height: 1px; background: rgba(255, 255, 255, 0.1); }
+    .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
 
+    /* Download CTA */
     .cta-group {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
+      flex-shrink: 0;
     }
+
     .btn {
       width: 100%;
       border-radius: 14px;
-      padding: 14px;
+      padding: clamp(10px, 1.6vh, 13px) 14px;
       font-family: inherit;
-      font-size: 0.94rem;
+      font-size: clamp(0.84rem, 1.9vw, 0.94rem);
       font-weight: 700;
       background: linear-gradient(135deg, rgba(126, 200, 227, 0.28), rgba(126, 200, 227, 0.16));
       border: 1px solid var(--accent-border);
@@ -142,16 +272,55 @@
       appearance: none;
       transition: transform 0.1s ease, background 0.15s ease;
     }
+
     .btn svg {
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       stroke: var(--accent);
     }
-    .btn:active { transform: scale(0.98); background: rgba(126, 200, 227, 0.32); }
-    .note { font-size: 0.74rem; color: var(--muted); text-align: center; min-height: 1.1em; }
+
+    .btn:active {
+      transform: scale(0.98);
+      background: rgba(126, 200, 227, 0.34);
+    }
+
+    .note {
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.3;
+    }
     .note:empty { display: none; }
 
-    .foot { font-size: 0.7rem; color: var(--muted); text-align: center; }
+    .foot {
+      font-size: 0.64rem;
+      color: var(--muted);
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    /* Wider Desktop / Tablet Viewports: slightly broader card */
+    @media (min-width: 720px) {
+      .wrap { max-width: 560px; }
+      .feature-item { gap: 10px; padding: 10px 12px; }
+    }
+
+    /* Short Landscape Viewports: switch to 4x2 grid so Download button stays 100% visible with zero scroll */
+    @media (max-height: 540px) and (min-width: 560px) {
+      .wrap { max-width: 760px; gap: 8px; }
+      .features-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+      .feature-item { flex-direction: column; gap: 5px; padding: 7px 8px; }
+      .brand-logo { height: 36px; width: 36px; border-radius: 10px; }
+      .card { padding: 10px 12px; gap: 8px; }
+      .btn { padding: 9px 14px; }
+    }
+
+    /* Extra-compact phones */
+    @media (max-height: 620px) and (max-width: 559px) {
+      .feature-desc { -webkit-line-clamp: 1; }
+      .feature-item { padding: 6px 7px; gap: 6px; }
+      .feature-icon { width: 26px; height: 26px; }
+    }
   </style>
 </head>
 <body>
@@ -160,32 +329,18 @@
 
   <main class="wrap">
     <div class="brand-top">
-      <img class="brand-logo" src="icon-512.png" alt="Yojan Studio logo" />
+      <img class="brand-logo" src="assets/icon-512.png" alt="Yojan Studio logo" />
       <div class="brand-stack">
         <div class="brand-name">Custom Soundboard</div>
-        <div class="brand-sub">by Yojan Studio</div>
+        <div class="brand-meta">
+          <span class="brand-sub">by Yojan Studio</span>
+          <span id="verPill" class="ver-pill" hidden></span>
+        </div>
       </div>
     </div>
 
     <section class="card">
-      <ul class="features-list">
-        <li class="feature-item">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-              <path d="M14 14h3v3h-3z"></path>
-              <path d="M20 14v3h-3"></path>
-              <path d="M14 20h7"></path>
-            </svg>
-          </div>
-          <div class="feature-text">
-            <div class="feature-title">Instant QR Upload</div>
-            <div class="feature-desc">Scan a QR code to send music straight to your soundboard.</div>
-          </div>
-        </li>
-
+      <ul class="features-grid">
         <li class="feature-item">
           <div class="feature-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -201,21 +356,69 @@
             </svg>
           </div>
           <div class="feature-text">
-            <div class="feature-title">4 Pro Mixers</div>
-            <div class="feature-desc">Four independent decks with ducking, cue, and live controls.</div>
+            <div class="feature-title">4 Pro Audio Mixers</div>
+            <div class="feature-desc">3-band EQ, cue, talkover duck, loop &amp; auto-fade.</div>
           </div>
         </li>
 
         <li class="feature-item">
           <div class="feature-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 15c3-8 6-8 10 0s7 8 10 0"></path>
-              <path d="M2 9c4 0 6 6 10 6s6-6 10-6" opacity="0.45"></path>
+              <rect x="2" y="4" width="20" height="14" rx="2"></rect>
+              <polygon points="10 8.5 15.5 11 10 13.5 10 8.5" fill="currentColor"></polygon>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
             </svg>
           </div>
           <div class="feature-text">
-            <div class="feature-title">Auto Fade In &amp; Out</div>
-            <div class="feature-desc">Smooth, automatic audio transitions without abrupt cuts.</div>
+            <div class="feature-title">16:9 Stage &amp; Slides</div>
+            <div class="feature-desc">Video, MP3, images, offline PDF &amp; PPTX with zoom &amp; laser.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="13" rx="2"></rect>
+              <circle cx="8" cy="9.5" r="1.6" fill="currentColor"></circle>
+              <path d="M12 7.5a3.5 3.5 0 0 1 0 4"></path>
+              <path d="M14.8 5.8a6 6 0 0 1 0 7.4"></path>
+              <line x1="8" y1="20" x2="16" y2="20"></line>
+              <line x1="12" y1="16" x2="12" y2="20"></line>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">Screen 2 &amp; LIVE</div>
+            <div class="feature-desc">Dual display, BG slots, 700ms fades &amp; live broadcast.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 7l-7 5 7 5V7z"></path>
+              <rect x="1" y="5" width="15" height="14" rx="2"></rect>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">Camera &amp; Audio In</div>
+            <div class="feature-desc">Drag cameras to stage &amp; route mic or mixer to LIVE.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <path d="M14 14h3v3h-3z"></path>
+              <path d="M20 14v3h-3"></path>
+              <path d="M14 20h7"></path>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">Instant QR Upload</div>
+            <div class="feature-desc">Guests scan to send files wirelessly right to your deck.</div>
           </div>
         </li>
 
@@ -230,8 +433,23 @@
             </svg>
           </div>
           <div class="feature-text">
-            <div class="feature-title">Built-in Audio Editor</div>
-            <div class="feature-desc">Trim, rename, and move tracks right inside the app.</div>
+            <div class="feature-title">Editor &amp; Sound Packs</div>
+            <div class="feature-desc">Trim, gain, rename, prebuilt packs &amp; full ZIP backup.</div>
+          </div>
+        </li>
+
+        <li class="feature-item">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+              <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+              <path d="M2 2l7.586 7.586"></path>
+              <circle cx="11" cy="11" r="2"></circle>
+            </svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-title">S-Pen &amp; Clicker</div>
+            <div class="feature-desc">Air Actions, clicker &amp; mouse slide presenting controls.</div>
           </div>
         </li>
 
@@ -242,20 +460,8 @@
             </svg>
           </div>
           <div class="feature-text">
-            <div class="feature-title">Organized Folders</div>
-            <div class="feature-desc">Group your sound library cleanly for fast live sets.</div>
-          </div>
-        </li>
-
-        <li class="feature-item">
-          <div class="feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-            </svg>
-          </div>
-          <div class="feature-text">
-            <div class="feature-title">Quick Favorites</div>
-            <div class="feature-desc">Pin your go-to tracks so important audio is always within reach.</div>
+            <div class="feature-title">Offline Workspace</div>
+            <div class="feature-desc">Folders, favorites, search, themes &amp; resizable panes.</div>
           </div>
         </li>
       </ul>
@@ -275,11 +481,17 @@
       </div>
     </section>
 
-    <p class="foot">© Yojan Studio</p>
+    <p class="foot">© Yojan Studio · 100% Offline PWA</p>
   </main>
 
   <script>
-    // Idle background animation only (cool bars and drifting glows). Not synced to any music.
+    // Show current APP_VERSION from js/version.js if available
+    if (typeof APP_VERSION === 'string' && APP_VERSION) {
+      const vp = document.getElementById('verPill');
+      if (vp) { vp.textContent = APP_VERSION; vp.hidden = false; }
+    }
+
+    // Idle background animation (cool bars and drifting glows)
     const bgCanvas = document.getElementById('bgCanvas');
     const bgCtx = bgCanvas.getContext('2d');
     const BAR_COUNT = 20;
@@ -294,8 +506,9 @@
       if (bgCanvas.width !== w || bgCanvas.height !== h) { bgCanvas.width = w; bgCanvas.height = h; }
       return dpr;
     }
+
     function spawnParticle(w, h, dpr, baseHue) {
-      if (particles.length >= 36) return;
+      if (particles.length >= 32) return;
       particles.push({
         x: Math.random() * w,
         y: (0.1 + Math.random() * 0.9) * h,
@@ -309,7 +522,9 @@
         twinkle: Math.random() * Math.PI * 2
       });
     }
+
     function drawBg(now) {
+      if (document.hidden) { requestAnimationFrame(drawBg); return; }
       const dpr = syncBgSize();
       const w = bgCanvas.width, h = bgCanvas.height;
       bgCtx.clearRect(0, 0, w, h);
@@ -371,7 +586,7 @@
     }
     requestAnimationFrame(drawBg);
 
-    // Download / install
+    // Download / Install PWA
     const dlBtn = document.getElementById('dlBtn');
     const dlNote = document.getElementById('dlNote');
     const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -398,7 +613,7 @@
     });
 
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
     }
   </script>
 </body>

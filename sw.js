@@ -5,15 +5,19 @@
 // Acts as the backend (library, files, uploads, export data) and the offline cache.
 // Audio lives in IndexedDB inside the app. Bump CACHE_VERSION on every release.
 // =========================================================================
-importScripts('./version.js');
-const CACHE_VERSION = APP_VERSION;
+try { importScripts('./js/version.js'); } catch (e) { try { importScripts('./version.js'); } catch (e2) {} }
+const CACHE_VERSION = (typeof APP_VERSION !== 'undefined' && APP_VERSION) ? APP_VERSION : 'v4.17.2';
 const SHELL_CACHE = 'yojan-shell-' + CACHE_VERSION;
 const SHELL_FILES = [
-  './', './index.html', './app.html', './manifest.json', './version.js',
-  './icon-192.png', './icon-512.png', './signature.png',
-  './mx-grain.png', './mx-platter.png', './mx-vinyl.png', './mx-sheen.png',
-  './mx-arm-base.png', './mx-arm.png', './mx-fader-cap.png',
-  './mx-icon-audio.png', './mx-icon-folder.png', './mx-icon-video.png'
+  './', './index.html', './app.html',
+  './js/manifest.json', './js/version.js', './manifest.json', './version.js',
+  './js/jszip.min.js', './js/chart.umd.min.js', './js/PptxViewJS.min.js',
+  './js/pdf.min.js', './js/pdf.worker.min.js',
+  './assets/icon-192.png', './assets/icon-512.png', './assets/signature.png',
+  './assets/mx-grain.png', './assets/mx-platter.png', './assets/mx-vinyl.png', './assets/mx-sheen.png',
+  './assets/mx-arm-base.png', './assets/mx-arm.png', './assets/mx-fader-cap.png',
+  './assets/mx-icon-audio.png', './assets/mx-icon-folder.png', './assets/mx-icon-video.png',
+  './icon-192.png', './icon-512.png', './signature.png'
 ];
 const DB_NAME = 'yojan-soundboard';
 const DB_VERSION = 1;
@@ -537,7 +541,7 @@ function guessMime(ext) {
     pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', json: 'application/json', zip: 'application/zip',
     doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pptm: 'application/vnd.ms-powerpoint.presentation.macroEnabled.12', ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow', ppsm: 'application/vnd.ms-powerpoint.slideshow.macroEnabled.12', potx: 'application/vnd.openxmlformats-officedocument.presentationml.template', potm: 'application/vnd.ms-powerpoint.template.macroEnabled.12'
   };
   return map[String(ext || '').toLowerCase()] || 'application/octet-stream';
 }

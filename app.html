@@ -180,7 +180,7 @@
         0 0 0 1.5px var(--accent),
         0 0 18px var(--accent-glow),
         0 0 34px var(--accent-glow),
-        var(--neu-chassis);
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
     }
 
     .deck::before,
@@ -5042,11 +5042,14 @@
     .app:not(.video-deck-mode).has-row-top .top-decks {
       height: var(--row-top-4m, auto) !important;
       max-height: var(--row-top-4m, 78dvh) !important;
-      overflow-y: auto !important;
+      overflow: visible !important;
       align-items: stretch !important;
       align-content: stretch !important;
       grid-template-rows: repeat(2, minmax(114px, 1fr)) !important;
       scrollbar-width: none;
+    }
+    .app:not(.video-deck-mode).has-row-top.row-top-scroll .top-decks {
+      overflow-y: auto !important;
     }
     /* Desktop / 4-across single row: all 4 mixers stretch to fill 100% of the dragged height */
     @media (min-width: 741px) {
@@ -6024,31 +6027,99 @@
       align-self: stretch !important;
       padding-bottom: 0 !important;
     }
-    /* Mobile 4-Mixers Mode: add clean vertical margin around #paneSplitHoriz (matching Multiplayer spacing)
-       and keep the bar below .top-decks' z-index (14) so the active mixer's outline glow is never underlapped */
+    /* Mobile 4-Mixers Mode: match Mobile Multiplayer's exact pane-bar sizing (7px bar + 2px top/bottom spacing)
+       and keep #paneSplitHoriz below .top-decks (14) / .deck.playing (18) so the playing glow overlaps the bar & library */
     @media (max-width: 740px) {
       .app:not(.layout-desktop):not(.video-deck-mode) #paneSplitHoriz {
-        margin: 7px 0 !important;
+        margin: 2px 0 !important;
         z-index: 12 !important;
       }
       .app:not(.layout-desktop):not(.video-deck-mode) #paneSplitHoriz::before {
-        top: -6px !important;
-        bottom: -6px !important;
+        top: -5px !important;
+        bottom: -5px !important;
       }
-      .app:not(.layout-desktop):not(.video-deck-mode).has-row-top .top-decks {
-        padding-bottom: 4px !important;
+      /* Mobile Multiplayer: uniform 5px gap between Video Mixer & Audio Mixer/Screen 2 (matches 5px L2-to-Screen2 gap),
+         exact 2px spacing around the 7px pane bar, and zero idle shadow overlap onto Video Mixer or Screen 2 */
+      .app:not(.layout-desktop).video-deck-mode,
+      .app.layout-phone.video-deck-mode {
+        grid-template-rows: auto auto 7px minmax(90px, 1fr) !important;
+        column-gap: 5px !important;
+        row-gap: 2px !important;
+      }
+      .app:not(.layout-desktop).video-deck-mode #paneSplitHoriz,
+      .app.layout-phone.video-deck-mode #paneSplitHoriz {
+        height: 7px !important;
+        z-index: 12 !important;
+      }
+      .app:not(.layout-desktop).video-deck-mode #paneSplitHoriz::after,
+      .app.layout-phone.video-deck-mode #paneSplitHoriz::after {
+        top: 2.5px !important;
+      }
+      .app:not(.layout-desktop).video-deck-mode #videoDeck,
+      .app.layout-phone.video-deck-mode #videoDeck {
+        margin: 4px 5px 3px 5px !important;
+        z-index: 4 !important;
+        box-shadow: 0 3px 6px rgba(10, 10, 10, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+      }
+      .app:not(.layout-desktop).video-deck-mode #screen2Card,
+      .app.layout-phone.video-deck-mode #screen2Card {
+        z-index: 4 !important;
+        box-shadow: 0 3px 6px rgba(10, 10, 10, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+      }
+      .app:not(.layout-desktop).video-deck-mode #deck-L2,
+      .app.layout-phone.video-deck-mode #deck-L2 {
+        z-index: 2 !important;
+      }
+      .app:not(.layout-desktop).video-deck-mode #deck-L2.playing,
+      .app:not(.layout-desktop).video-deck-mode #deck-L2.fading,
+      .app.layout-phone.video-deck-mode #deck-L2.playing,
+      .app.layout-phone.video-deck-mode #deck-L2.fading {
+        z-index: 18 !important;
+      }
+      .app:not(.layout-desktop).video-deck-mode .bottom-stage,
+      .app.layout-phone.video-deck-mode .bottom-stage {
+        z-index: 1;
       }
     }
+    /* Same exact spacing & z-index layering for forced Phone layout (.layout-phone) on wider screens */
     .app.layout-phone:not(.video-deck-mode) #paneSplitHoriz {
-      margin: 7px 0 !important;
+      margin: 2px 0 !important;
       z-index: 12 !important;
     }
     .app.layout-phone:not(.video-deck-mode) #paneSplitHoriz::before {
-      top: -6px !important;
-      bottom: -6px !important;
+      top: -5px !important;
+      bottom: -5px !important;
     }
-    .app.layout-phone:not(.video-deck-mode).has-row-top .top-decks {
-      padding-bottom: 4px !important;
+    .app.layout-phone.video-deck-mode {
+      grid-template-rows: auto auto 7px minmax(90px, 1fr) !important;
+      column-gap: 5px !important;
+      row-gap: 2px !important;
+    }
+    .app.layout-phone.video-deck-mode #paneSplitHoriz {
+      height: 7px !important;
+      z-index: 12 !important;
+    }
+    .app.layout-phone.video-deck-mode #paneSplitHoriz::after {
+      top: 2.5px !important;
+    }
+    .app.layout-phone.video-deck-mode #videoDeck {
+      margin: 4px 5px 3px 5px !important;
+      z-index: 4 !important;
+      box-shadow: 0 3px 6px rgba(10, 10, 10, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    }
+    .app.layout-phone.video-deck-mode #screen2Card {
+      z-index: 4 !important;
+      box-shadow: 0 3px 6px rgba(10, 10, 10, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    }
+    .app.layout-phone.video-deck-mode #deck-L2 {
+      z-index: 2 !important;
+    }
+    .app.layout-phone.video-deck-mode #deck-L2.playing,
+    .app.layout-phone.video-deck-mode #deck-L2.fading {
+      z-index: 18 !important;
+    }
+    .app.layout-phone.video-deck-mode .bottom-stage {
+      z-index: 1;
     }
     /* Bug fix for Mobile Multiplayer: .top-decks uses display:contents on mobile (which strips its zoom box),
        so apply --mixer-scale directly to #deck-L2 so both L2 and #videoDeck scale together on mobile! */
@@ -19764,11 +19835,15 @@
         if (b.top4m) {
           const m = Math.max(0.05, getNumSetting('mixerScale') / 100);
           const clampedAppPx = Math.max(72, Math.min(vh * 0.78, b.top4m));
-          st.setProperty('--row-top-4m', Math.round(clampedAppPx / m) + 'px');
+          const deckLocalH = clampedAppPx / m;
+          const minNeededH = isPhoneActive() ? 238 : 130;
+          st.setProperty('--row-top-4m', Math.round(deckLocalH) + 'px');
           appEl.classList.add('has-row-top');
+          appEl.classList.toggle('row-top-scroll', deckLocalH < minNeededH);
         } else {
           st.removeProperty('--row-top-4m');
           appEl.classList.remove('has-row-top');
+          appEl.classList.remove('row-top-scroll');
         }
       }
       function persistPanes() {

@@ -1,0 +1,63 @@
+{
+  "folders": [
+    {
+      "name": "Awarding",
+      "files": [
+        "Drum Roll.mp3",
+        "Slow Heartbeat.mp3",
+        "We are the Champion.mp3"
+      ]
+    },
+    {
+      "name": "BGM",
+      "files": [
+        "Cinematic.mp3",
+        "Dance.mp3",
+        "Excellence.mp3",
+        "Formal.mp3",
+        "Touching Moments.mp3",
+        "Upbeat.mp3",
+        "Winter.mp3"
+      ]
+    },
+    {
+      "name": "Flag Ceremony",
+      "files": [
+        "Himno ng Olongapo.mp3",
+        "Lupang Hinirang Instrumental.mp3",
+        "Lupang Hinirang.mp4",
+        "Philippine National Anthem.mp4"
+      ]
+    },
+    {
+      "name": "Others",
+      "files": [
+        "Bring the Beat.mp3",
+        "Wrapped Up.mp3"
+      ]
+    },
+    {
+      "name": "Pageant",
+      "files": [
+        "Beat.mp3",
+        "Bounce 1.mp3",
+        "Bounce 2.mp3",
+        "Everybody Move It.mp3"
+      ]
+    },
+    {
+      "name": "Prayer",
+      "files": [
+        "Opening Prayer.mp4"
+      ]
+    },
+    {
+      "name": "Screensaver",
+      "files": [
+        "Award.jpg",
+        "Standby.jpg",
+        "Wellness.jpg"
+      ]
+    }
+  ]
+}

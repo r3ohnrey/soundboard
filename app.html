@@ -4,6 +4,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- PWA Launch Guard: redirects normal browser visits to index.html, but allows standalone PWA/WebView plus Screen 2 (?screen=2) and Wireless Camera (?cam=...) popups directly -->
   <script>if (!/[?&](?:screen=2|cam=[^&]+)(?:&|$)/.test(location.search) && !(matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || /; wv\)/.test(navigator.userAgent))) { location.replace('index.html'); }</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -5922,13 +5923,53 @@
       justify-self: end !important;
       width: 26px !important;
     }
+
+    /* ================= ROUND 30: MIXER SCALE INCLUDES MULTIPLAYER (MOBILE & PC), 0-200% SAFE GRID & 200% FONT WRAP ================= */
+
+    /* Guard CSS Grid auto-fill when Tile size is stepped all the way down to 0% (minmax(0px, 1fr) breaks auto-fill) */
+    .song-list {
+      grid-template-columns: repeat(auto-fill, minmax(max(28px, calc(var(--tile-min) * var(--td))), 1fr)) !important;
+    }
+
+    /* Allow multi-word button labels (like Send to Screen 2) to wrap cleanly when Font is increased up to 200% */
+    .app #videoDeck .s2-send-btn {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+    }
+
+    /* Include Multiplayer Video Mixer (#videoDeck) in Settings -> Mixer scale on BOTH Mobile & PC */
+    .app.video-deck-mode #videoDeck {
+      zoom: var(--mixer-scale, 1);
+      box-sizing: border-box;
+    }
+    /* On Desktop, keep zoomed #videoDeck clipped neatly inside its top-center resizable grid row so it never bleeds into Library or Screen 2 */
+    .app.layout-desktop.video-deck-mode #videoDeck,
+    .app:not(.layout-phone).video-deck-mode #videoDeck {
+      overflow: hidden;
+      min-height: 0;
+    }
+    /* Bug fix for Mobile Multiplayer: .top-decks uses display:contents on mobile (which strips its zoom box),
+       so apply --mixer-scale directly to #deck-L2 so both L2 and #videoDeck scale together on mobile! */
+    @media (max-width: 740px) {
+      .app:not(.layout-desktop).video-deck-mode #deck-L2,
+      .app.layout-phone.video-deck-mode #deck-L2 {
+        zoom: var(--mixer-scale, 1);
+      }
+    }
+    .app.layout-phone.video-deck-mode #deck-L2 {
+      zoom: var(--mixer-scale, 1);
+    }
   </style>
 </head>
 <body>
   <!-- Flat #262626 background, single orange accent everywhere, neumorphic surfaces -->
+  <!-- Fixed solid #262626 backdrop layer behind the entire app so overscroll/zoom never flashes white -->
   <div class="viewport-bg-layer"></div>
+  <!-- Transparent overlay hook reserved for ambient glass/theme effects without blocking clicks -->
   <div class="liquid-glass-veil"></div>
 
+  <!-- Root application grid/flex shell: scaled by Settings Zoom (--zoom) and toggles between 4-Mixer mode and Multiplayer (.video-deck-mode) -->
   <div id="app" class="app mode-custom">
     <!-- ================= TOP: 4 MIXERS (ORANGE THEME) ================= -->
     <div class="top-decks">
@@ -6274,10 +6315,13 @@
       </div>
     </div>
 
+    <!-- Draggable split-pane handles (Desktop left/right column resizers + universal horizontal divider above Library; double-click resets to default) -->
     <div id="paneSplitLeft" class="pane-splitter" title="Drag to resize Mixers • Double-click to reset"></div>
     <div id="paneSplitHoriz" class="pane-splitter" title="Drag to resize Video / Library • Double-click to reset"></div>
     <div id="paneSplitRight" class="pane-splitter" title="Drag to resize Screen 2 • Double-click to reset"></div>
+    <!-- Multiplayer & Screen 2 Stage container (hidden in 4-Mixers-Only mode; flattens via display:contents into the main CSS grid when Multiplayer is ON) -->
     <div class="theater-right">
+      <!-- Universal Multiplayer Stage Deck: plays Video, Audio, Images/GIFs, PDF, PPTX/PPTM, Live Cameras, and Folder Queues; scales with Settings Mixer (--mixer-scale) -->
       <div id="videoDeck" class="deck left is-empty">
         <div class="vid-stage-row">
           <!-- Left Inputs Dock: Camera Slots (drag to Multiplayer) + Mic / Mixer Line-In (LIVE audio only) -->
@@ -6464,6 +6508,7 @@
         </div>
       </div>
 
+      <!-- Screen 2 & LIVE Control Card: manages local offline Screen 2 (?screen=2), ON AIR live canvas monitor, Black + BG 1-3 crossfade slots, mobile Camera tab, and WebRTC LIVE dock -->
       <div id="screen2Card" class="deck left">
         <div class="deck-header">
           <span class="deck-id-wrap">
@@ -6563,6 +6608,7 @@
     </div>
 
     <!-- ================= BOTTOM STAGE ================= -->
+    <!-- Bottom Library Stage: houses the header bar (QR, Mode, Search, Brand Booth Toggle, Info, FAV, Settings), Pin Bar, Breadcrumb, and File/Folder Grid -->
     <div class="bottom-stage">
       <div class="bottom-section">
         <div class="library-card">
@@ -6601,8 +6647,9 @@
     </div>
   </div>
 
-        <!-- DOCK + DRAWERS -->
+        <!-- FLOATING BOTTOM DOCK & DRAWERS: sits outside #app so Settings, QR, LIVE, Wireless Cam QR, and Info float cleanly without squeezing mixers or library -->
         <div class="mode-bar">
+          <!-- File Action Modal: Edit (rename, base volume boost, dual-handle trim + preview), Move, Delete, and Export for a selected library file -->
           <div id="fileDrawer" class="file-drawer">
             <div class="file-drawer-head">
               <span id="fdFileName" class="file-drawer-name">Track</span>
@@ -6705,6 +6752,7 @@
             </div>
           </div>
 
+          <!-- Library Root Action Modal: quick Add Files, Create Folder, or Use Local Folder picker -->
           <div id="libDrawer" class="file-drawer">
             <div class="file-drawer-head">
               <span id="libDrawerName" class="file-drawer-name">Library root</span>
@@ -6717,6 +6765,7 @@
             </div>
           </div>
 
+          <!-- Folder Action Modal: Rename, Move, Delete, Create, or ZIP-Export an entire folder -->
           <div id="folderDrawer" class="file-drawer">
             <div class="file-drawer-head">
               <span id="fldName" class="file-drawer-name">Folder</span>
@@ -6768,6 +6817,7 @@
             </div>
           </div>
 
+          <!-- Settings Drawer: Wrench tab (Tile/Mixer/Zoom/Font scales, toggles, Auto/Phone/Desktop layout, Accent color, Reset/Update/Tutorial) + Sound Packs tab (Storage, ZIP Backup/Restore, Packs) -->
           <div id="settingsDrawer" class="qr-drawer">
             <div class="qr-drawer-top settings-top" style="margin-top:7px; margin-bottom:5px;">
               <div class="settings-tabs">
@@ -6782,18 +6832,22 @@
 
             <div id="settingsAbout" class="settings-page settings-compact">
               <div class="set-scale-grid">
+                <!-- Tile size (0% - 200%, default 100%; tap percentage to reset) -->
                 <div class="set-scale-cell">
                   <span class="set-label">Tile</span>
-                  <div class="stepper"><button type="button" class="step-btn" data-key="tileDensity" data-step="-5" aria-label="Smaller tiles">&minus;</button><span id="setTileDensityVal" class="set-val">100%</span><button type="button" class="step-btn" data-key="tileDensity" data-step="5" aria-label="Bigger tiles">+</button></div>
+                  <div class="stepper"><button type="button" class="step-btn" data-key="tileDensity" data-step="-5" aria-label="Smaller tiles">&minus;</button><span id="setTileDensityVal" class="set-val resettable" title="Tap to reset tile size to 100%">100%</span><button type="button" class="step-btn" data-key="tileDensity" data-step="5" aria-label="Bigger tiles">+</button></div>
                 </div>
+                <!-- Mixer size (0% - 200%, default 100%; scales BOTH Audio Mixers & Multiplayer Video Mixer on mobile and PC) -->
                 <div class="set-scale-cell">
                   <span class="set-label">Mixer</span>
-                  <div class="stepper"><button type="button" class="step-btn" data-key="mixerScale" data-step="-5" aria-label="Smaller mixers">&minus;</button><span id="setMixerVal" class="set-val">100%</span><button type="button" class="step-btn" data-key="mixerScale" data-step="5" aria-label="Bigger mixers">+</button></div>
+                  <div class="stepper"><button type="button" class="step-btn" data-key="mixerScale" data-step="-5" aria-label="Smaller mixers">&minus;</button><span id="setMixerVal" class="set-val resettable" title="Tap to reset mixer size to 100%">100%</span><button type="button" class="step-btn" data-key="mixerScale" data-step="5" aria-label="Bigger mixers">+</button></div>
                 </div>
+                <!-- App Zoom (50% - 200%, default 100%; floored at 50% so Settings never disappears or divides by zero) -->
                 <div class="set-scale-cell">
                   <span class="set-label">Zoom</span>
-                  <div class="stepper"><button type="button" class="step-btn" data-key="zoom" data-step="-5" aria-label="Zoom out">&minus;</button><span id="setZoomVal" class="set-val">100%</span><button type="button" class="step-btn" data-key="zoom" data-step="5" aria-label="Zoom in">+</button></div>
+                  <div class="stepper"><button type="button" class="step-btn" data-key="zoom" data-step="-5" aria-label="Zoom out">&minus;</button><span id="setZoomVal" class="set-val resettable" title="Tap to reset zoom to 100%">100%</span><button type="button" class="step-btn" data-key="zoom" data-step="5" aria-label="Zoom in">+</button></div>
                 </div>
+                <!-- Global Font size (0% - 200%, default 100%; tap percentage to reset) -->
                 <div class="set-scale-cell">
                   <span class="set-label">Font</span>
                   <div class="stepper"><button type="button" class="step-btn" data-key="fontScale" data-step="-5" aria-label="Smaller font">&minus;</button><span id="setFontVal" class="set-val resettable" title="Tap to reset font size to 100%">100%</span><button type="button" class="step-btn" data-key="fontScale" data-step="5" aria-label="Larger font">+</button></div>
@@ -6848,6 +6902,7 @@
               </div>
             </div>
           </div>
+          <!-- About / Creator Credits Drawer opened from the (i) header button -->
           <div id="infoDrawer" class="qr-drawer">
             <div class="qr-drawer-top settings-top" style="margin-top:7px; margin-bottom:5px;">
               <span class="info-title">Custom Soundboard by Yojan Studio</span>
@@ -6860,6 +6915,7 @@
               <div class="info-role">Founder, Yojan Studio</div>
             </div>
           </div>
+          <!-- Guest P2P File Upload QR Drawer: connects via PeerJS so another phone can scan and drop files directly into the qrcode folder -->
           <div id="qrDrawer" class="qr-drawer">
             <div class="qr-drawer-top">
               <span class="qr-brand">CUSTOM SOUNDBOARD BY YOJAN STUDIO</span>
@@ -6885,6 +6941,7 @@
 
 
           </div>
+          <!-- Mobile LIVE Broadcast Drawer: hosts #livePanelContent on phone layout (on Desktop, the same panel is docked inside #s2DesktopLiveDock) -->
           <div id="liveDrawer" class="qr-drawer">
             <div class="qr-drawer-top settings-top">
               <span class="info-title">SCREEN 2 LIVE</span>
@@ -6892,6 +6949,7 @@
             </div>
             <div id="liveDrawerBody"></div>
           </div>
+          <!-- Wireless Phone Camera Pairing Drawer: generates a ?cam=HOST_ID QR code so extra phones can stream live video + hardware zoom into Camera Slots -->
           <div id="camQrDrawer" class="qr-drawer">
             <div class="qr-drawer-top settings-top">
               <span class="info-title">WIRELESS PHONE CAMERA</span>
@@ -6911,6 +6969,7 @@
           </div>
         </div>
 
+  <!-- Fullscreen Wireless Camera Sender UI: only shown when opened with ?cam=HOST_PEER_ID on a second phone -->
   <div id="remoteCamStage">
     <video id="rcamVideo" class="rcam-video" autoplay muted playsinline></video>
     <div class="rcam-top">
@@ -6931,6 +6990,7 @@
     </div>
   </div>
 
+  <!-- Fullscreen Offline Audience Display (Screen 2): only shown when opened with ?screen=2; receives BroadcastChannel commands & smooth crossfades from the main booth -->
   <div id="screen2Stage">
     <img id="s2BgImg" alt="" />
     <video id="s2Video" autoplay muted playsinline preload="auto"></video>
@@ -6938,6 +6998,7 @@
     <canvas id="s2XfadeCanvas" width="1920" height="1080"></canvas>
     <div id="s2Hint">Tap anywhere for Fullscreen</div>
   </div>
+  <!-- Floating drag preview pill & top status toast notification -->
   <div id="dragGhost" class="drag-ghost"></div>
   <div id="toast" class="toast"></div>
 
@@ -7068,16 +7129,16 @@
         });
       }
 
+      // Enumerate all camera sensors on the remote phone using !isFrontCamera so every rear/ultrawide/telephoto/external lens is detected
       async function discoverRCams() {
         const list = await navigator.mediaDevices.enumerateDevices();
         const vids = list.filter((d) => d.kind === 'videoinput');
         let backN = 0, frontN = 0;
         rCams = vids.map((d, i) => {
           const lbl = d.label || ('Cam ' + (i + 1));
-          const isBack = /back|rear|environment|facing back|camera2\s*0/i.test(lbl);
-          const isFront = /front|user|selfie|facing front|camera2\s*1/i.test(lbl);
-          let shortLabel = isBack ? ('Back ' + (++backN)) : (isFront ? ('Front ' + (++frontN)) : ('Cam ' + (i + 1)));
-          return { deviceId: d.deviceId, label: lbl, shortLabel, facing: isBack ? 'environment' : (isFront ? 'user' : '') };
+          const isFrontCamera = /facing front|front|user|selfie|camera2\s*1/i.test(lbl);
+          const shortLabel = !isFrontCamera ? ('Back ' + (++backN)) : ('Front ' + (++frontN));
+          return { deviceId: d.deviceId, label: lbl, shortLabel, facing: !isFrontCamera ? 'environment' : 'user', isFrontCamera };
         });
         renderRCamLensPills();
       }
@@ -9326,6 +9387,7 @@
     }
 
 
+    // WORKAROUND — Audio Output Recovery: resets sinkId('') and resumes suspended AudioContext when plugging/unplugging USB-C/HDMI/Samsung DeX hubs
     async function rebindAudioOutput() {
       try {
         if (audioCtx) {
@@ -12650,29 +12712,38 @@
     // =========================================================================
     // FIRST-RUN GUIDE: arrows point at each part of the soundboard
     // =========================================================================
+    // Interactive Guided Tutorial steps — automatically switches to Multiplayer mode for stage/camera/Screen 2 steps,
+    // opens the relevant docks & drawers so nothing is hidden, and restores your original layout when finished.
     const TOUR_STEPS = [
-      { sel: '#qrDockBtn', text: 'QR Upload: scan this with another phone to send audio, video, images, PDFs, or PowerPoint files straight into your library (saved in the qrcode folder).' },
-      { sel: '#modeToggleBtn', text: 'Mode Toggle: tap to switch between DEFAULT (4 standard mixers) and CUSTOM (R1 & R2 act as SFX decks that pause and resume your main track). Hold anytime to Fade All.' },
-      { sel: '#searchToggleBtn', text: 'Quick Search: tap to filter tracks, videos, images, PDFs, and slides across all your folders instantly.' },
-      { sel: '#videoDeck', text: 'Universal Multimedia Player: drag Video, Audio, Images, PDF, PowerPoint (PPT / PPTX / PPTM / PPSX), or an entire mixed folder here. Mute, Play, and Send to Screen 2 sit cleanly at the bottom corners.' },
-      { sel: '#videoDeck .vid-screen-wrap', text: 'Zoom, Laser & Remote Control: pinch or scroll to zoom Images & Slides (mirrored live to Screen 2), tap the Fit button to snap back to 100%, point with your S-Pen for a live Laser Pointer, or use a Clicker / S-Pen Air Actions (Next/Prev, Space, B for Blackout).' },
-      { sel: '#screen2Card', text: 'Screen 2 & LIVE Stage: tap Open for a local second display, switch Black and BG 1–3 with smooth crossfades, or hit Go LIVE to stream via QR / Room ID / link with a live elapsed timer, booth audio toggle, and 720p/1080p switch.' },
-      { sel: '#brandToggleBtn', text: 'Booth View Toggle: tap "CUSTOM SOUNDBOARD BY YOJAN STUDIO" anytime to switch between the Multimedia + Screen 2 Booth and the 4-Mixers-Only view.' },
-      { sel: '#deck-L2', text: '4 Audio Mixers (L1, L2, R1, R2): drag any audio track or folder onto a deck (scrollable in landscape). Loaded folders show a Queue button so you can jump to any track smoothly.' },
-      { sel: '#deck-L2 .deck-tools', text: 'Top Deck Controls: -10/+10 skip 10 seconds, Loop repeats the track or folder, F toggles Auto Fade In/Out, Queue shows loaded folder tracks, and X unloads the deck.' },
-      { sel: '#deck-L2 .faders-bank', text: 'EQ & Volume Faders: HI, MD, LO shape EQ, and VL controls volume (midpoint = 100%, above = boost). Double-tap any fader to reset.' },
-      { sel: '#deck-L2 .deck-actions', text: 'DUCK lowers volume for talkover. Tap CUE to jump to your cue point (hold to set/change, long-hold to clear), and press Play/Pause to start or stop.' },
-      { sel: '#folderStrip', text: 'Pin Bar: qrcode is always pinned here alongside any folders you pin from their menu. Tap All to browse your full library.' },
-      { sel: '#songList', text: 'Library: stores audio, video, images, PDFs, PowerPoint, and documents. Switch between Grid and List view or tap the Folder icon on the right for Flat View to scroll every file.' },
-      { sel: '#infoBtn', text: 'Info: tap the i button to view app details and creator credits.' },
-      { sel: '#pinnedFavsBtn', text: 'Favorites: tap the heart on any file to save it, then tap FAV here for quick access.' },
-      { sel: '#settingsBtn', text: 'Settings: tap the gear icon for sizing, layout, theme color, backups, and Sound Packs.' },
-      { sel: '#settingsDrawer', drawer: 'settings', tab: 'about', text: 'Settings (Wrench tab): adjust Tile, Mixer, and Zoom scale, Keep awake, Vibrate, Default loop/fade, Auto/Phone/Desktop layout, Theme color, Update, Reset, or replay this Tutorial.' },
-      { sel: '#settingsDrawer', drawer: 'settings', tab: 'lib', text: 'Sound Packs & Backup: view local storage, Backup or Restore your entire library with a live progress bar, and download Sound Packs.' }
+      { sel: '#brandToggleBtn', needVideoMode: true, text: 'Booth View Toggle: tap "CUSTOM SOUNDBOARD BY YOJAN STUDIO" anytime to switch between Multiplayer + Screen 2 Booth and 4-Mixers-Only view.' },
+      { sel: '#videoDeck', needVideoMode: true, text: 'Universal Multiplayer Stage: drag Video, Audio, Images/GIFs, PDF, PowerPoint (PPTX/PPTM), Live Cameras, or whole Folders here. Use Mute, Play, Seek, Volume/Zoom, and Send to Screen 2.' },
+      { sel: '#videoDeck .vid-screen-wrap', needVideoMode: true, text: 'Slides, Zoom, Laser & S-Pen (SP): pinch or scroll to zoom Images & Slides (mirrored live to Screen 2), tap Fit to snap to 100%, toggle Slides/Queue strips, use the red Laser Pointer, or turn ON SP for S-Pen Air Actions even when minimized.' },
+      { sel: '#inputsDock', selMobile: '#s2MobCamView', needVideoMode: true, openInputs: true, openMobCam: true, text: 'Cameras, Lenses & Hardware Zoom: tap Scan to detect all non-front & front cameras without stopping playing audio. Drag any camera to the stage, tap L1/L2/L3 to switch lenses, and slide VL/ZM for real hardware lens zoom.' },
+      { sel: '#camQrDrawer', needVideoMode: true, drawer: 'camqr', text: 'Wireless Phone Camera: scan this QR code on another phone to stream its live camera (plus remote lens switching and hardware zoom) straight into your Camera Slots.' },
+      { sel: '#inputsDock .mic-input-box', selMobile: '#inputsDock .mic-input-box', needVideoMode: true, openInputs: true, text: 'Mic / Mixer Line-In (LIVE Audio): choose an external microphone or mixer line-in for your LIVE feed, keep RAW ON for clean unprocessed audio, adjust input gain, and watch the live VU meter.' },
+      { sel: '#screen2Card', needVideoMode: true, text: 'Screen 2, ON AIR & BG Slots: tap Open for an offline local 2nd display, watch the live ON AIR monitor (or tap the collapsible ON AIR PiP on mobile), and tap Black or drag Images, animated GIFs, or Videos into BG 1–3 for smooth crossfades.' },
+      { sel: '#s2DesktopLiveDock', selMobile: '#liveDrawer', needVideoMode: true, drawerMobile: 'live', text: 'LIVE Broadcast (WebRTC): tap Go LIVE to share Screen 2 via QR, Room ID, or link with an elapsed timer, booth audio Mute/Unmute, and 720p / 1080p / 2K / 4K video quality.' },
+      { sel: '#deck-L2', needVideoMode: true, text: '4 Audio Mixers (L1, L2, R1, R2): drag any audio track or folder onto a deck (scroll left column on desktop). Loaded folders show a Queue button to jump between tracks with smooth fade.' },
+      { sel: '#deck-L2 .deck-tools', needVideoMode: true, text: 'Mixer Top Tools: -10/+10 jump 10 seconds, Loop repeats track or folder, F enables Auto Fade In/Out (including folder queue switches), Queue lists folder tracks, and X unloads the deck.' },
+      { sel: '#deck-L2 .faders-bank', needVideoMode: true, text: '3-Band EQ & Volume Fader: HI, MD, LO shape audio EQ, and VL adjusts volume (midpoint = 100%, above = boost up to 200%). Double-tap any fader to reset.' },
+      { sel: '#deck-L2 .deck-actions', needVideoMode: true, text: 'Talkover & Cue: DUCK lowers volume to 22% for announcements, CUE jumps on tap (hold to set/update, long-hold to clear), and Play/Pause triggers playback.' },
+      { sel: '#qrDockBtn', needVideoMode: true, text: 'QR File Upload: scan this with any phone to send audio, video, images, PDFs, or presentations directly into your library (saved inside the qrcode folder).' },
+      { sel: '#modeToggleBtn', needVideoMode: true, text: 'DEFAULT / CUSTOM Mode: tap to toggle standard 4-mixer mode vs SFX mode (R1 & R2 auto-pause and resume your main track). Hold anytime to Fade All decks.' },
+      { sel: '#searchToggleBtn', needVideoMode: true, text: 'Quick Search: filter tracks, videos, images, PDFs, and slides across all folders instantly.' },
+      { sel: '#folderStrip', needVideoMode: true, text: 'Pin Bar: All and qrcode stay pinned alongside your favorite folders for one-tap jumping.' },
+      { sel: '#songList', needVideoMode: true, text: 'Media Library: switch between Grid and List view or tap the Folder icon for Flat View. Drag from the left handle onto any mixer, Multiplayer stage, or BG slot; long-press or right-click for Edit, Trim, Move, Delete, or Export.' },
+      { sel: '#pinnedFavsBtn', needVideoMode: true, text: 'Favorites & Info: tap the heart on any file to save it to FAV for instant access, or tap the (i) button for app details and creator credits.' },
+      { sel: '#settingsDrawer', needVideoMode: true, drawer: 'settings', tab: 'about', text: 'Settings (Wrench tab): customize Tile (0–200%), Mixer (0–200% — scales Audio + Multiplayer mixers), Zoom (50–200%), and Font (0–200%) with tap-to-reset, plus Keep awake, Vibrate, Default loop/fade, Auto/Phone/Desktop layout, Accent color, Update, Reset, and Tutorial.' },
+      { sel: '#settingsDrawer', needVideoMode: true, drawer: 'settings', tab: 'lib', text: 'Sound Packs & Backup: check local storage usage, Backup or Restore your whole library as a ZIP with live progress, and download built-in Sound Packs.' }
     ];
 
     function startFirstRunGuide(force) {
       if (!force && localStorage.getItem('sb_tour_done') === '1') return;
+      // Remember user's current booth mode so we can switch to Multiplayer during the tour and restore it when Done/Skip is tapped
+      const prevVideoMode = appEl.classList.contains('video-deck-mode');
+      const prevInputsOpen = !!(document.getElementById('videoDeck') && document.getElementById('videoDeck').classList.contains('inputs-open'));
+      const prevMobCamOpen = !!(document.getElementById('screen2Card') && document.getElementById('screen2Card').classList.contains('s2-cam-mode'));
+
       const ring = document.createElement('div');
       ring.className = 'tour-ring';
       ring.style.display = 'none';
@@ -12698,10 +12769,30 @@
       let i = 0;
       let placeTimer = null;
 
+      function isTourPhoneLayout() {
+        return appEl.classList.contains('layout-phone') || (!appEl.classList.contains('layout-desktop') && window.innerWidth <= 740);
+      }
+
+      function setTourStageAux(openInputs, openMobCam) {
+        const vd = document.getElementById('videoDeck');
+        const vBtn = vd && vd.querySelector('[data-role="inputsToggle"]');
+        if (vd) vd.classList.toggle('inputs-open', !!openInputs);
+        if (vBtn) vBtn.classList.toggle('active', !!openInputs);
+        const s2c = document.getElementById('screen2Card');
+        const s2Btn = document.getElementById('s2CamToggleBtn');
+        if (s2c) s2c.classList.toggle('s2-cam-mode', !!openMobCam);
+        if (s2Btn) {
+          s2Btn.classList.toggle('active', !!openMobCam);
+          s2Btn.textContent = openMobCam ? 'BGs' : 'Cam';
+        }
+      }
+
       function closeAllTourDrawers() {
         if (typeof closeSettingsDrawer === 'function') closeSettingsDrawer();
         if (typeof closeInfoDrawer === 'function') closeInfoDrawer();
         if (typeof toggleQrDrawer === 'function' && qrDrawer.classList.contains('open')) toggleQrDrawer(false);
+        if (typeof closeLiveDrawer === 'function') closeLiveDrawer();
+        if (typeof closeCamQrDrawer === 'function') closeCamQrDrawer();
       }
 
       function finish() {
@@ -12710,22 +12801,55 @@
         ring.remove(); bubble.remove();
         window.removeEventListener('resize', onResize);
         closeAllTourDrawers();
+        setTourStageAux(prevInputsOpen, prevMobCamOpen);
+        if (typeof setVideoDeckMode === 'function') setVideoDeckMode(prevVideoMode);
+      }
+
+      function resolveStepElement(step) {
+        const phone = isTourPhoneLayout();
+        const selector = (phone && step.selMobile) ? step.selMobile : step.sel;
+        const el = document.querySelector(selector);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 1 && r.height > 1) return el;
+        }
+        if (selector !== step.sel) {
+          const fb = document.querySelector(step.sel);
+          if (fb) {
+            const rf = fb.getBoundingClientRect();
+            if (rf.width > 1 && rf.height > 1) return fb;
+          }
+        }
+        return null;
       }
 
       function place(el) {
         const r = el.getBoundingClientRect();
-        ring.style.left = (r.left - 5) + 'px';
-        ring.style.top = (r.top - 5) + 'px';
-        ring.style.width = (r.width + 10) + 'px';
-        ring.style.height = (r.height + 10) + 'px';
-        const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
-        const below = r.bottom + bh + 22 < window.innerHeight;
-        const top = below ? r.bottom + 16 : r.top - bh - 16;
+        // Clamp spotlight ring & bubble cleanly inside the visual viewport even when Settings Zoom is active
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const rl = Math.max(2, Math.min(vw - 12, r.left - 5));
+        const rt = Math.max(2, Math.min(vh - 12, r.top - 5));
+        const rw = Math.min(vw - rl - 2, r.width + 10);
+        const rh = Math.min(vh - rt - 2, r.height + 10);
+        ring.style.left = rl + 'px';
+        ring.style.top = rt + 'px';
+        ring.style.width = rw + 'px';
+        ring.style.height = rh + 'px';
+
+        const bw = bubble.offsetWidth || 280;
+        const bh = bubble.offsetHeight || 130;
+        const spaceBelow = vh - r.bottom;
+        const spaceAbove = r.top;
+        const below = (spaceBelow >= bh + 20) || (spaceBelow >= spaceAbove && spaceBelow >= 90);
+        const rawTop = below ? (r.bottom + 14) : (r.top - bh - 14);
+        const top = Math.max(10, Math.min(vh - bh - 10, rawTop));
         const cx = r.left + r.width / 2;
-        const left = Math.max(10, Math.min(window.innerWidth - bw - 10, cx - bw / 2));
+        const left = Math.max(10, Math.min(vw - bw - 10, cx - bw / 2));
         bubble.style.left = left + 'px';
-        bubble.style.top = Math.max(10, top) + 'px';
-        arrow.style.left = (cx - left - 7) + 'px';
+        bubble.style.top = top + 'px';
+        const arrowX = Math.max(14, Math.min(bw - 24, cx - left - 7));
+        arrow.style.left = arrowX + 'px';
         arrow.style.top = below ? '-7px' : '';
         arrow.style.bottom = below ? '' : '-7px';
       }
@@ -12735,48 +12859,76 @@
         const step = TOUR_STEPS[i];
         if (!step) { finish(); return; }
 
-        // Sync drawer state for this step (automatically closes drawers from previous steps!)
         let waited = false;
-        if (step.drawer === 'settings') {
+        const phone = isTourPhoneLayout();
+
+        // Automatically switch into Multiplayer mode when showcasing Multiplayer / Screen 2 / Camera features
+        if (step.needVideoMode && !appEl.classList.contains('video-deck-mode') && typeof setVideoDeckMode === 'function') {
+          setVideoDeckMode(true);
+          waited = true;
+        }
+
+        // Toggle Cameras/Mic dock or mobile Screen 2 Cam view for camera/mic steps
+        const wantInputs = !!step.openInputs && !(phone && step.openMobCam);
+        const wantMobCam = !!(phone && step.openMobCam);
+        setTourStageAux(wantInputs, wantMobCam);
+        if (wantInputs || wantMobCam) waited = true;
+
+        // Sync drawer state for this step (automatically closes drawers from previous steps!)
+        const activeDrawer = (phone && step.drawerMobile) ? step.drawerMobile : step.drawer;
+        if (activeDrawer === 'settings') {
           if (!document.getElementById('settingsDrawer').classList.contains('open')) {
             openSettingsDrawer();
             waited = true;
           }
           showSettingsTab(step.tab === 'lib' ? 'lib' : 'about');
           if (step.tab === 'lib' && typeof loadPreinstalledManifest === 'function') loadPreinstalledManifest();
-        } else if (step.drawer === 'qr') {
+        } else if (activeDrawer === 'qr') {
           if (!qrDrawer.classList.contains('open')) {
             toggleQrDrawer(true);
             waited = true;
           }
-        } else if (step.drawer === 'info') {
+        } else if (activeDrawer === 'info') {
           if (!document.getElementById('infoDrawer').classList.contains('open')) {
             openInfoDrawer();
+            waited = true;
+          }
+        } else if (activeDrawer === 'live') {
+          if (typeof openLiveDrawer === 'function' && !document.getElementById('liveDrawer').classList.contains('open')) {
+            openLiveDrawer();
+            waited = true;
+          }
+        } else if (activeDrawer === 'camqr') {
+          if (typeof openCamQrDrawer === 'function' && !document.getElementById('camQrDrawer').classList.contains('open')) {
+            openCamQrDrawer();
             waited = true;
           }
         } else {
           closeAllTourDrawers();
         }
 
-        const el = document.querySelector(step.sel);
-        if (!el) { i++; if (i < TOUR_STEPS.length) show(); else finish(); return; }
-        count.textContent = (i + 1) + ' of ' + TOUR_STEPS.length;
-        text.textContent = step.text;
-        next.textContent = i === TOUR_STEPS.length - 1 ? 'Done' : 'Next';
-        ring.style.display = 'block';
-        bubble.style.display = 'block';
-
-        if (waited || step.drawer) {
-          placeTimer = setTimeout(() => place(el), 160);
-        } else {
+        const applyStepVisuals = () => {
+          const el = resolveStepElement(step);
+          if (!el) { i++; if (i < TOUR_STEPS.length) show(); else finish(); return; }
+          count.textContent = (i + 1) + ' of ' + TOUR_STEPS.length;
+          text.textContent = step.text;
+          next.textContent = i === TOUR_STEPS.length - 1 ? 'Done' : 'Next';
+          ring.style.display = 'block';
+          bubble.style.display = 'block';
           place(el);
+        };
+
+        if (waited || activeDrawer) {
+          placeTimer = setTimeout(applyStepVisuals, 180);
+        } else {
+          applyStepVisuals();
         }
       }
 
       function onResize() {
         const step = TOUR_STEPS[i];
         if (!step) return;
-        const el = document.querySelector(step.sel);
+        const el = resolveStepElement(step);
         if (el) place(el);
       }
       next.addEventListener('click', () => {
@@ -12804,10 +12956,17 @@
       const n = parseInt(String(hex).slice(1), 16);
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(', ');
     }
-    // Zoom scales the app; mixerScale independently scales the mixer column. No artificial 0.80 or 1360 cap.
+    // Safe numeric reader: preserves 0% instead of falling back to 100% (fixes JS falsy `0 || 100` bug)
+    function getNumSetting(key) {
+      const v = Number(sbSettings[key]);
+      return isFinite(v) ? v : (SB_DEFAULTS[key] !== undefined ? SB_DEFAULTS[key] : 100);
+    }
+    // Zoom (50-200%) scales the entire app while inverse-sizing width/height to fill the viewport cleanly;
+    // mixerScale (0-200%) scales Audio Mixers AND Multiplayer Video Mixer together (floored at 0.05 in CSS so Chromium never ignores zoom: 0).
     function syncAppSize() {
-      const z = (sbSettings.zoom / 100);
-      const m = sbSettings.mixerScale / 100;
+      const z = Math.max(0.5, Math.min(2.0, getNumSetting('zoom') / 100));
+      const mRaw = Math.max(0, Math.min(2.0, getNumSetting('mixerScale') / 100));
+      const m = Math.max(0.05, mRaw);
       const st = document.documentElement.style;
       st.setProperty('--zoom', String(z));
       st.setProperty('--app-w', (window.innerWidth / z) + 'px');
@@ -12905,11 +13064,16 @@
       tools.appendChild(flatBtn);
       bc.appendChild(tools);
     }
+    // Push all saved Settings (Tile 0-200%, Zoom 50-200%, Mixer 0-200%, Font 0-200%, Accent, WakeLock) into CSS custom properties
     function applySbSettings() {
+      sbSettings.zoom = Math.max(50, Math.min(200, getNumSetting('zoom')));
+      sbSettings.tileDensity = Math.max(0, Math.min(200, getNumSetting('tileDensity')));
+      sbSettings.mixerScale = Math.max(0, Math.min(200, getNumSetting('mixerScale')));
+      sbSettings.fontScale = Math.max(0, Math.min(200, getNumSetting('fontScale')));
       const st = document.documentElement.style;
       st.setProperty('--td', String(sbSettings.tileDensity / 100));
       st.setProperty('--zoom', String(sbSettings.zoom / 100));
-      st.setProperty('--fs', String((sbSettings.fontScale || 100) / 100));
+      st.setProperty('--fs', String(sbSettings.fontScale / 100));
       st.setProperty('--accent', sbSettings.accent);
       st.setProperty('--accent-rgb', hexToRgbList(sbSettings.accent));
       THEME_HUE = hexToHue(sbSettings.accent);
@@ -12927,11 +13091,11 @@
       document.getElementById('settingsTabLib').classList.toggle('active', which === 'lib');
     }
     function syncSettingsControls() {
-      document.getElementById('setTileDensityVal').textContent = sbSettings.tileDensity + '%';
-      document.getElementById('setMixerVal').textContent = sbSettings.mixerScale + '%';
-      document.getElementById('setZoomVal').textContent = sbSettings.zoom + '%';
+      document.getElementById('setTileDensityVal').textContent = getNumSetting('tileDensity') + '%';
+      document.getElementById('setMixerVal').textContent = getNumSetting('mixerScale') + '%';
+      document.getElementById('setZoomVal').textContent = getNumSetting('zoom') + '%';
       const setFontValEl = document.getElementById('setFontVal');
-      if (setFontValEl) setFontValEl.textContent = (sbSettings.fontScale || 100) + '%';
+      if (setFontValEl) setFontValEl.textContent = getNumSetting('fontScale') + '%';
       document.getElementById('setKeepAwake').checked = !!sbSettings.keepAwake;
       document.getElementById('setVibrate').checked = !!sbSettings.vibrate;
       document.getElementById('setLoopDefault').checked = !!sbSettings.loopDefault;
@@ -12962,26 +13126,33 @@
     document.getElementById('settingsTabAbout').addEventListener('click', () => showSettingsTab('about'));
     document.getElementById('settingsTabLib').addEventListener('click', () => showSettingsTab('lib'));
 
-    const STEP_LIMITS = { tileDensity: [70, 140], zoom: [80, 130], mixerScale: [70, 140], fontScale: [85, 135] };
+    // Settings scale bounds: Tile/Mixer/Font allow 0% to 200% (default 100%); Zoom allows 50% to 200% so UI/Settings can never vanish at 0%
+    const STEP_LIMITS = { tileDensity: [0, 200], zoom: [50, 200], mixerScale: [0, 200], fontScale: [0, 200] };
     document.querySelectorAll('.step-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.key;
         const [lo, hi] = STEP_LIMITS[key];
-        const curVal = Number(sbSettings[key]);
-        const base = isFinite(curVal) ? curVal : (SB_DEFAULTS[key] || 100);
+        const base = getNumSetting(key);
         sbSettings[key] = Math.min(hi, Math.max(lo, base + Number(btn.dataset.step)));
         saveSbSettings(); applySbSettings(); syncSettingsControls();
       });
     });
-    const setFontValReset = document.getElementById('setFontVal');
-    if (setFontValReset) {
-      setFontValReset.addEventListener('click', () => {
-        if ((sbSettings.fontScale || 100) === 100) return;
-        sbSettings.fontScale = 100;
+    // Allow tapping any scale readout (Tile, Mixer, Zoom, Font) to instantly reset that scale back to 100%
+    [
+      ['setTileDensityVal', 'tileDensity', 'Tile size'],
+      ['setMixerVal', 'mixerScale', 'Mixer size'],
+      ['setZoomVal', 'zoom', 'Zoom'],
+      ['setFontVal', 'fontScale', 'Font size']
+    ].forEach(([elId, key, label]) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.addEventListener('click', () => {
+        if (getNumSetting(key) === 100) return;
+        sbSettings[key] = 100;
         saveSbSettings(); applySbSettings(); syncSettingsControls();
-        showToast('Font size reset to 100%');
+        showToast(label + ' reset to 100%');
       });
-    }
+    });
 
     // About (creator) drawer from the i button
     function openInfoDrawer() {
@@ -19464,7 +19635,7 @@
       }
 
       function applyPanes() {
-        const z = (sbSettings.zoom || 100) / 100;
+        const z = Math.max(0.5, getNumSetting('zoom') / 100);
         const vw = window.innerWidth / z;
         const vh = window.innerHeight / z;
         const b = getBucket();
@@ -19534,13 +19705,13 @@
           if (now - lastTapAt < 300) { lastTapAt = 0; resetThisSplitter(); return; }
           lastTapAt = now;
 
-          const z = (sbSettings.zoom || 100) / 100;
+          const z = Math.max(0.5, getNumSetting('zoom') / 100);
           const appRect = appEl.getBoundingClientRect();
           const isVideoMode = appEl.classList.contains('video-deck-mode');
           const phoneMode = isPhoneActive();
           const startY = e.clientY;
           const startMobH = videoDeck && videoDeck.screenWrap ? videoDeck.screenWrap.getBoundingClientRect().height / z : 180;
-          const startMixerScale4m = sbSettings.mixerScale || 100;
+          const startMixerScale4m = getNumSetting('mixerScale');
 
           el.classList.add('dragging');
           document.body.classList.add(axis === 'x' ? 'resizing-panes' : 'resizing-panes-h');
@@ -19564,7 +19735,8 @@
             } else if (prop === 'horiz') {
               if (!isVideoMode) {
                 const dy = (ev.clientY - startY) / z;
-                const nextScale = Math.round(Math.max(65, Math.min(135, (startMixerScale4m || 100) + dy * 0.35)));
+                // Allow dragging the 4-Mixer divider across the full 0-200% Mixer scale range
+                const nextScale = Math.round(Math.max(0, Math.min(200, startMixerScale4m + dy * 0.35)));
                 sbSettings.mixerScale = nextScale;
                 const mEl = document.getElementById('setMixerVal');
                 if (mEl) mEl.textContent = nextScale + '%';
@@ -19668,6 +19840,10 @@
     })();
 
     // ---- C. Samsung S-Pen Background Air Actions Keepalive Audio (10-second loop passes Chromium >=5s MediaSession rule!) ----
+    // WORKAROUND — 10-Second Silent WAV Loop for Samsung S-Pen Air Actions:
+    // Android/Chrome ignores MediaSession remote key events (Next/Prev) when no >=5s audio track is actively playing.
+    // Looping this inaudible 10s RIFF WAV tricks the browser into keeping MediaSession alive so S-Pen clicks
+    // advance/rewind PPTX & PDF slides even while the soundboard app is minimized or the screen is dimmed.
     const airKeepaliveAudio = (() => {
       try {
         const sampleRate = 8000;
@@ -19806,6 +19982,9 @@
     let activeStageCamLabel = '';
     let s2SentCamKey = '';
 
+    // WORKAROUND — Offline Local WebRTC Camera Bridge over BroadcastChannel:
+    // Windows locks a webcam to one tab at a time, so Screen 2 (?screen=2) cannot call getUserMedia directly.
+    // Instead, the Host tab relays its open camera MediaStream to Screen 2 over a local zero-internet RTCPeerConnection.
     // Offline Local WebRTC Camera Bridge (Screen 1 -> Local Screen 2 via BroadcastChannel, zero webcam lock!)
     let s2HostCamPc = null;
     let s2HostCamSessionId = '';
@@ -19891,19 +20070,19 @@
       return [...detectedCameras, ...remoteList];
     }
 
+    // Silently refresh physical camera deviceIds using !isFrontCamera (detects ALL non-front cameras without stopping active streams)
     async function refreshRealCameraIdsQuietly() {
       try {
         const list = await navigator.mediaDevices.enumerateDevices();
         const cams = list.filter((d) => d.kind === 'videoinput');
         rawPhysicalCams = cams.map((d, i) => {
           const lbl = d.label || ('Cam ' + (i + 1));
-          const isBack = /facing back|back|rear|environment|camera2\s*0/i.test(lbl);
-          const isFront = /facing front|front|user|selfie|camera2\s*1/i.test(lbl);
-          return { deviceId: d.deviceId, label: lbl, isBack, isFront };
+          const isFrontCamera = /facing front|front|user|selfie|camera2\s*1/i.test(lbl);
+          return { deviceId: d.deviceId, label: lbl, isFrontCamera, isFront: isFrontCamera };
         });
         // Backfill real deviceIds into detectedCameras without disrupting live slots!
-        const backDev = rawPhysicalCams.find((c) => c.isBack);
-        const frontDev = rawPhysicalCams.find((c) => c.isFront);
+        const backDev = rawPhysicalCams.find((c) => !c.isFrontCamera);
+        const frontDev = rawPhysicalCams.find((c) => c.isFrontCamera);
         detectedCameras.forEach((c) => {
           if (c.key === 'facing:environment' && !c.deviceId && backDev) c.deviceId = backDev.deviceId;
           if (c.key === 'facing:user' && !c.deviceId && frontDev) c.deviceId = frontDev.deviceId;
@@ -20184,7 +20363,8 @@
         const stream = camStreams.get(activeStageCamKey);
         const vt = stream && stream.getVideoTracks()[0];
         const curDevId = (vt && vt.getSettings) ? (vt.getSettings().deviceId || '') : '';
-        const rearLenses = rawPhysicalCams.filter((c) => !c.isFront);
+        // Use !isFrontCamera so EVERY non-front lens exposed by Chrome (main, ultrawide, telephoto, macro, USB) gets an L1/L2/L3... switch button
+        const rearLenses = rawPhysicalCams.filter((c) => !c.isFrontCamera);
         const isRearActive = activeStageCamKey === 'facing:environment' || (!activeStageCamKey.includes('user') && rearLenses.some((c) => c.deviceId === curDevId));
         if (isRearActive && rearLenses.length > 1 && vidCamLenses) {
           hasLenses = true;
@@ -20530,20 +20710,21 @@
         const cams = list.filter((d) => d.kind === 'videoinput');
         const mics = list.filter((d) => d.kind === 'audioinput');
 
+        // Classify every physical videoinput by !isFrontCamera (instead of matching 'back' labels) so all non-front lenses are always detected
+        const isFrontCamLabel = (lbl) => /facing front|front|user|selfie|camera2\s*1/i.test(String(lbl || ''));
         rawDetectedCamCount = cams.length;
         rawPhysicalCams = cams.map((d, i) => {
           const lbl = d.label || ('Cam ' + (i + 1));
-          const isBack = /facing back|back|rear|environment|camera2\s*0/i.test(lbl);
-          const isFront = /facing front|front|user|selfie|camera2\s*1/i.test(lbl);
-          return { deviceId: d.deviceId, label: lbl, isBack, isFront };
+          const isFrontCamera = isFrontCamLabel(lbl);
+          return { deviceId: d.deviceId, label: lbl, isFrontCamera, isFront: isFrontCamera };
         });
-        const hasBackLabel = cams.some((d) => /back|rear|environment|facing back|camera2\s*0/i.test(d.label || ''));
-        const hasFrontLabel = cams.some((d) => /front|user|facing front|selfie|camera2\s*1/i.test(d.label || ''));
-        const useDualPhoneSlots = !showAllMobileLenses && (isTouchOrMobile || (hasBackLabel && hasFrontLabel) || cams.length >= 3);
+        const hasNotFrontCam = rawPhysicalCams.some((c) => !c.isFrontCamera);
+        const hasFrontLabel = rawPhysicalCams.some((c) => c.isFrontCamera);
+        const useDualPhoneSlots = !showAllMobileLenses && (isTouchOrMobile || (hasNotFrontCam && hasFrontLabel) || cams.length >= 3);
 
         if (useDualPhoneSlots && cams.length > 0) {
-          const backDev = cams.find((d) => /facing back|back|rear|environment|camera2\s*0/i.test(d.label || ''));
-          const frontDev = cams.find((d) => /facing front|front|user|selfie|camera2\s*1/i.test(d.label || ''));
+          const backDev = rawPhysicalCams.find((c) => !c.isFrontCamera);
+          const frontDev = rawPhysicalCams.find((c) => c.isFrontCamera);
           const mobileList = [
             { key: 'facing:environment', deviceId: backDev ? backDev.deviceId : '', facingMode: 'environment', label: 'Back Cam (Main)' },
             { key: 'facing:user', deviceId: frontDev ? frontDev.deviceId : '', facingMode: 'user', label: 'Front Cam' }
@@ -20558,12 +20739,11 @@
         } else {
           detectedCameras = cams.map((d, i) => {
             const lbl = String(d.label || '');
-            const isBack = /facing back|back|rear|environment|camera2\s*0/i.test(lbl);
-            const isFront = /facing front|front|user|selfie|camera2\s*1/i.test(lbl);
+            const isFrontCamera = isFrontCamLabel(lbl);
             return {
               key: d.deviceId || ('cam_' + i),
               deviceId: d.deviceId,
-              facingMode: isBack ? 'environment' : (isFront ? 'user' : ''),
+              facingMode: !isFrontCamera ? 'environment' : 'user',
               label: lbl || (i === 0 ? 'Built-in Camera' : 'Camera ' + (i + 1))
             };
           });

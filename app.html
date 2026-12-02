@@ -5038,10 +5038,53 @@
     .app:not(.video-deck-mode) #paneSplitHoriz::after {
       top: 2.5px !important;
     }
-    /* Never stretch empty 4-mixer cards vertically — 4-mixer drag scales --mixer-scale cleanly instead! */
+    /* 4-Mixer horizontal pane resize: grows/shrinks ONLY the mixer cards (and their fader bay height) to fill the dragged pane — never zooms buttons, disc, icons, or font sizes */
     .app:not(.video-deck-mode).has-row-top .top-decks {
-      height: auto !important;
-      max-height: 66dvh !important;
+      height: var(--row-top-4m, auto) !important;
+      max-height: var(--row-top-4m, 78dvh) !important;
+      overflow-y: auto !important;
+      align-items: stretch !important;
+      align-content: stretch !important;
+      grid-template-rows: repeat(2, minmax(114px, 1fr)) !important;
+      scrollbar-width: none;
+    }
+    /* Desktop / 4-across single row: all 4 mixers stretch to fill 100% of the dragged height */
+    @media (min-width: 741px) {
+      .app:not(.layout-phone):not(.video-deck-mode).has-row-top .top-decks {
+        grid-template-rows: minmax(124px, 1fr) !important;
+      }
+    }
+    .app.layout-desktop:not(.video-deck-mode).has-row-top .top-decks {
+      grid-template-rows: minmax(124px, 1fr) !important;
+    }
+    .app.layout-phone:not(.video-deck-mode) .top-decks {
+      grid-template-columns: 1fr 1fr !important;
+    }
+    .app.layout-phone:not(.video-deck-mode).has-row-top .top-decks {
+      grid-template-rows: repeat(2, minmax(114px, 1fr)) !important;
+    }
+    /* Inside each resized mixer card, only the card & fader bay expand vertically — header, LCD, disc, buttons, and fonts stay fixed size */
+    .app:not(.video-deck-mode).has-row-top .top-decks .deck {
+      height: 100% !important;
+      min-height: 0 !important;
+    }
+    .app:not(.video-deck-mode).has-row-top .top-decks .deck-header,
+    .app:not(.video-deck-mode).has-row-top .top-decks .deck-lcd,
+    .app:not(.video-deck-mode).has-row-top .top-decks .deck-progress,
+    .app:not(.video-deck-mode).has-row-top .top-decks .deck-actions {
+      flex-shrink: 0;
+    }
+    .app:not(.video-deck-mode).has-row-top .top-decks .mixer-bay {
+      flex: 1 1 auto !important;
+      min-height: 41px !important;
+      align-items: stretch !important;
+    }
+    .app:not(.video-deck-mode).has-row-top .top-decks .disc-well {
+      align-self: center !important;
+    }
+    .app:not(.video-deck-mode).has-row-top .top-decks .faders-bank {
+      height: 100% !important;
+      min-height: 41px !important;
     }
 
     /* 4. Manual S-Pen Button on Multiplayer (OFF by default; glows accent when ON) */
@@ -5943,11 +5986,43 @@
       zoom: var(--mixer-scale, 1);
       box-sizing: border-box;
     }
-    /* On Desktop, keep zoomed #videoDeck clipped neatly inside its top-center resizable grid row so it never bleeds into Library or Screen 2 */
+    /* On Desktop, keep zoomed #videoDeck clipped neatly inside its top-center resizable grid row and stretch flush to all pane bars */
     .app.layout-desktop.video-deck-mode #videoDeck,
     .app:not(.layout-phone).video-deck-mode #videoDeck {
       overflow: hidden;
       min-height: 0;
+      width: auto !important;
+      height: auto !important;
+      justify-self: stretch !important;
+      align-self: stretch !important;
+    }
+    /* Fix Desktop gap between the 4 audio mixers (.top-decks) and the pane bar (#paneSplitLeft):
+       Previously margin: -4px -5px + width: 100% + padding: 4px 5px shifted the mixers 5px left and added 5px right padding
+       (and width: 100% with zoom shrank the column away from the pane bar). Stretching with width/height: auto & margin/padding: 0
+       keeps all 4 audio mixers flush against #paneSplitLeft at every Mixer scale! */
+    @media (min-width: 741px) {
+      .app:not(.layout-phone).video-deck-mode .top-decks {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: auto !important;
+        height: auto !important;
+        justify-self: stretch !important;
+        align-self: stretch !important;
+      }
+    }
+    .app.layout-desktop.video-deck-mode .top-decks {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: auto !important;
+      height: auto !important;
+      justify-self: stretch !important;
+      align-self: stretch !important;
+    }
+    /* Also keep 4-Mixer-only mode (.top-decks) stretched full width & flush to #paneSplitHoriz at any Mixer scale */
+    .app:not(.video-deck-mode) .top-decks {
+      width: auto !important;
+      align-self: stretch !important;
+      padding-bottom: 0 !important;
     }
     /* Bug fix for Mobile Multiplayer: .top-decks uses display:contents on mobile (which strips its zoom box),
        so apply --mixer-scale directly to #deck-L2 so both L2 and #videoDeck scale together on mobile! */
@@ -19658,6 +19733,17 @@
           st.removeProperty('--mob-vid-h');
           appEl.classList.remove('has-mob-vid');
         }
+
+        // Apply saved 4-Mixer pane height in #app pixels (divided by mixerScale so height stays 1:1 with drag & never alters Mixer zoom/fonts)
+        if (b.top4m) {
+          const m = Math.max(0.05, getNumSetting('mixerScale') / 100);
+          const clampedAppPx = Math.max(72, Math.min(vh * 0.78, b.top4m));
+          st.setProperty('--row-top-4m', Math.round(clampedAppPx / m) + 'px');
+          appEl.classList.add('has-row-top');
+        } else {
+          st.removeProperty('--row-top-4m');
+          appEl.classList.remove('has-row-top');
+        }
       }
       function persistPanes() {
         try { localStorage.setItem(KEY, JSON.stringify(savedAll)); } catch (e) {}
@@ -19670,6 +19756,11 @@
         _r26ApplyLayout();
         applyPanes();
       };
+      const _r31SyncAppSize = syncAppSize;
+      syncAppSize = function () {
+        _r31SyncAppSize();
+        applyPanes();
+      };
 
       function bindSplitter(el, axis, prop) {
         if (!el) return;
@@ -19679,11 +19770,7 @@
           const b = getBucket();
           if (prop === 'horiz') {
             if (!appEl.classList.contains('video-deck-mode')) {
-              sbSettings.mixerScale = 100;
-              const mEl = document.getElementById('setMixerVal');
-              if (mEl) mEl.textContent = '100%';
-              syncAppSize();
-              saveSbSettings();
+              delete b.top4m;
             } else if (isPhoneActive()) {
               delete b.mobVidH;
             } else {
@@ -19709,9 +19796,11 @@
           const appRect = appEl.getBoundingClientRect();
           const isVideoMode = appEl.classList.contains('video-deck-mode');
           const phoneMode = isPhoneActive();
+          const m = Math.max(0.05, getNumSetting('mixerScale') / 100);
           const startY = e.clientY;
-          const startMobH = videoDeck && videoDeck.screenWrap ? videoDeck.screenWrap.getBoundingClientRect().height / z : 180;
-          const startMixerScale4m = getNumSetting('mixerScale');
+          const startMobH = videoDeck && videoDeck.screenWrap ? videoDeck.screenWrap.getBoundingClientRect().height / (z * m) : 180;
+          const topDecksEl = appEl.querySelector('.top-decks');
+          const startTop4mH = topDecksEl ? (topDecksEl.getBoundingClientRect().height / z) : 220;
 
           el.classList.add('dragging');
           document.body.classList.add(axis === 'x' ? 'resizing-panes' : 'resizing-panes-h');
@@ -19734,17 +19823,12 @@
               b.right = Math.round(Math.max(minR, Math.min(maxR, raw)));
             } else if (prop === 'horiz') {
               if (!isVideoMode) {
+                // Resize the 4-Mixer cards' height cleanly without changing Settings -> Mixer zoom, components, or font sizes
                 const dy = (ev.clientY - startY) / z;
-                // Allow dragging the 4-Mixer divider across the full 0-200% Mixer scale range
-                const nextScale = Math.round(Math.max(0, Math.min(200, startMixerScale4m + dy * 0.35)));
-                sbSettings.mixerScale = nextScale;
-                const mEl = document.getElementById('setMixerVal');
-                if (mEl) mEl.textContent = nextScale + '%';
-                syncAppSize();
-                saveSbSettings();
+                b.top4m = Math.round(Math.max(72, Math.min(vh * 0.78, startTop4mH + dy)));
               } else if (phoneMode) {
-                const dy = (ev.clientY - startY) / z;
-                b.mobVidH = Math.round(Math.max(88, Math.min(vh * 0.46, startMobH + dy)));
+                const dy = (ev.clientY - startY) / (z * m);
+                b.mobVidH = Math.round(Math.max(88, Math.min(vh * 0.48, startMobH + dy)));
               } else {
                 const raw = (ev.clientY - appRect.top) / z - 4;
                 const maxT = Math.max(120, Math.min(vh * 0.58, vh - 125));

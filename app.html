@@ -6024,6 +6024,32 @@
       align-self: stretch !important;
       padding-bottom: 0 !important;
     }
+    /* Mobile 4-Mixers Mode: add clean vertical margin around #paneSplitHoriz (matching Multiplayer spacing)
+       and keep the bar below .top-decks' z-index (14) so the active mixer's outline glow is never underlapped */
+    @media (max-width: 740px) {
+      .app:not(.layout-desktop):not(.video-deck-mode) #paneSplitHoriz {
+        margin: 7px 0 !important;
+        z-index: 12 !important;
+      }
+      .app:not(.layout-desktop):not(.video-deck-mode) #paneSplitHoriz::before {
+        top: -6px !important;
+        bottom: -6px !important;
+      }
+      .app:not(.layout-desktop):not(.video-deck-mode).has-row-top .top-decks {
+        padding-bottom: 4px !important;
+      }
+    }
+    .app.layout-phone:not(.video-deck-mode) #paneSplitHoriz {
+      margin: 7px 0 !important;
+      z-index: 12 !important;
+    }
+    .app.layout-phone:not(.video-deck-mode) #paneSplitHoriz::before {
+      top: -6px !important;
+      bottom: -6px !important;
+    }
+    .app.layout-phone:not(.video-deck-mode).has-row-top .top-decks {
+      padding-bottom: 4px !important;
+    }
     /* Bug fix for Mobile Multiplayer: .top-decks uses display:contents on mobile (which strips its zoom box),
        so apply --mixer-scale directly to #deck-L2 so both L2 and #videoDeck scale together on mobile! */
     @media (max-width: 740px) {
